@@ -20,6 +20,7 @@ pacman = [
     "{mingw_prefix}-uchardet",
     "{mingw_prefix}-rubberband",
     "{mingw_prefix}-spirv-cross",
+    "{mingw_prefix}-vulkan-headers",
     "{mingw_prefix}-vulkan-loader",
     "{mingw_prefix}-shaderc",
 ]

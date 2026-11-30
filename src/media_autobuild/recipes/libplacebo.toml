@@ -21,6 +21,7 @@ pacman = [
     "{mingw_prefix}-shaderc",
     "{mingw_prefix}-spirv-cross",
     "{mingw_prefix}-lcms2",
+    "{mingw_prefix}-vulkan-headers",
     "{mingw_prefix}-vulkan-loader",
     "{mingw_prefix}-xxhash",
     "{mingw_prefix}-python-jinja",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -82,7 +83,12 @@ class BuildEngine:
             locked_revs=locked_revs,
         )
         self.state = BuildState(self.work_dir / ".mab-state.json")
-        self._emit = on_event or (lambda _msg: None)
+        self._emit_lock = threading.Lock()
+        self._raw_emit = on_event or (lambda _msg: None)
+
+    def _emit(self, msg: str) -> None:
+        with self._emit_lock:
+            self._raw_emit(msg)
 
     def template_vars(self, recipe: Recipe, src_dir: Path, build_dir: Path) -> dict[str, str]:
         return {

@@ -285,7 +285,15 @@ def _cmd_wizard(args: argparse.Namespace, style: Style) -> int:
         )
         engine = BuildEngine(config, on_event=print)
         summary = engine.build_plan(plan)
-        return 0 if summary.ok else 1
+        if not summary.ok:
+            for failed in summary.failed:
+                if failed.log_tail:
+                    print(style.red(f"\n--- Last 40 log lines for {failed.recipe} ---"), file=sys.stderr)
+                    print(failed.log_tail, file=sys.stderr)
+            print(style.red(f"\nBuild failed ({len(summary.failed)} recipe(s) errored)."), file=sys.stderr)
+            return 1
+        print(style.green(f"\nBuild succeeded in {summary.total_duration_sec:.2f}s."))
+        return 0
     return 0
 
 
