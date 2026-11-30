@@ -2,15 +2,16 @@
 
 Declarative Windows (**MSYS2 / MinGW-w64**) media build suite in pure Python 3.11+.
 
-Build static or shared **FFmpeg**, **mpv**, and 85 supporting codec, subtitle, filter, GPU, capture and
+Build static or shared **FFmpeg**, **mpv**, and 99 supporting codec, subtitle, filter, GPU, capture and
 streaming libraries from clean, auditable TOML recipes — orchestrated by a topological DAG dependency resolver
-and an interactive terminal wizard. The `ffmpeg-full` profile produces a single self-contained `ffmpeg.exe` with
-84 libraries linked in statically, in the spirit of the gyan.dev "full" builds.
+and an interactive terminal wizard. The `ffmpeg-full` profile produces a self-contained `ffmpeg.exe` in the spirit
+of the gyan.dev "full" builds: 98 library recipes behind 97 FFmpeg `--enable-*` switches, all
+linked statically.
 
 ## Features
 
 - **Zero runtime dependencies** — pure Python 3.11+ standard library (`tomllib`, `argparse`, `subprocess`, `concurrent.futures`).
-- **87 declarative TOML recipes** — 42 built from upstream source, 45 backed by MSYS2's prebuilt *static* packages (see [Bundled Recipes](#bundled-recipes-87)).
+- **101 declarative TOML recipes** — 56 built from upstream source, 45 backed by MSYS2's prebuilt *static* packages (see [Bundled Recipes](#bundled-recipes-101)).
 - **Truly static binaries** — static builds link every library statically; `package --strict` proves it by auditing the PE import table (only Windows system DLLs allowed — no MinGW runtime, no `vulkan-1.dll`, no `OpenCL.dll`).
 - **DAG dependency resolver** — Kahn's algorithm wave scheduling (parallelizes independent leaf builds), explicit DFS cycle detection, license ceiling enforcement (`lgpl` / `gpl` / `nonfree`), ASCII dependency tree, and Graphviz DOT export.
 - **MSYS2 / MinGW-w64 native integration** — supports `ucrt64` (default), `mingw64`, and `clang64` subsystems with automatic Windows-to-POSIX path conversion, `PKG_CONFIG_PATH` wiring, `pacman --needed` dependency installation, and `doctor` diagnostics.
@@ -53,7 +54,7 @@ media-autobuild wizard
 # Or generate a config file from a profile
 media-autobuild init --profile standard
 
-# Inspect all 87 bundled recipes
+# Inspect all 101 bundled recipes
 media-autobuild recipes
 media-autobuild recipes ffmpeg
 
@@ -121,18 +122,18 @@ FFmpeg features that are deliberately not enabled:
 | --- | --- | --- | --- | --- |
 | `minimal` | `gpl` | `ffmpeg` | 6 | Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs |
 | `standard` | `gpl` | `ffmpeg`, `mpv` | 19 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
-| `full` | `nonfree` | `ffmpeg`, `mpv` | 87 | Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac |
+| `full` | `nonfree` | `ffmpeg`, `mpv` | 101 | Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac |
 | `streaming` | `nonfree` | `ffmpeg` | 10 | FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking |
 | `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 19 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
-| `ffmpeg-full` | `gpl` | `ffmpeg` | 85 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
+| `ffmpeg-full` | `gpl` | `ffmpeg` | 99 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
 
 `full` and `ffmpeg-full` set `all_optional = true`, i.e. every library the license ceiling allows; the other
 profiles list their libraries explicitly. Individual libraries can always be dropped with `disabled_deps` in
 `media-autobuild.toml`.
 
-## Bundled Recipes (87)
+## Bundled Recipes (101)
 
-### Built from source (42)
+### Built from source (56)
 
 | Recipe | Category | Build System | License | FFmpeg switch |
 | --- | --- | --- | --- | --- |
@@ -146,18 +147,32 @@ profiles list their libraries explicitly. Individual libraries can always be dro
 | `vorbis` | audio-codec | cmake | BSD-3-Clause | `--enable-libvorbis` |
 | `chromaprint` | audio-filter | cmake | LGPL-2.1-or-later | `--enable-chromaprint` |
 | `flite` | audio-filter | custom | MIT-Festival | `--enable-libflite` |
+| `pocketsphinx` | audio-filter | autotools | BSD-2-Clause | `--enable-pocketsphinx` |
 | `soxr` | audio-filter | cmake | LGPL-2.1-or-later | `--enable-libsoxr` |
+| `sphinxbase` | audio-filter | autotools | BSD-2-Clause | - |
 | `whisper` | audio-filter | cmake | MIT | `--enable-whisper` |
+| `sdl2` | device | cmake | Zlib | `--enable-sdl2` |
+| `lensfun` | filter | cmake | LGPL-3.0-only | `--enable-liblensfun` |
+| `leptonica` | filter | cmake | BSD-2-Clause | - |
+| `opencolorio` | filter | cmake | BSD-3-Clause | `--enable-libopencolorio` |
 | `qrencode` | filter | cmake | LGPL-2.1-or-later | `--enable-libqrencode` |
 | `quirc` | filter | custom | ISC | `--enable-libquirc` |
+| `tesseract` | filter | cmake | Apache-2.0 | `--enable-libtesseract` |
 | `vidstab` | filter | cmake | GPL-2.0-or-later | `--enable-libvidstab` |
 | `vmaf` | filter | meson | BSD-2-Clause-Patent | `--enable-libvmaf` |
 | `zimg` | filter | autotools | WTFPL | `--enable-libzimg` |
 | `ffnvcodec` | hwaccel | make | MIT | `--enable-ffnvcodec` `--enable-nvenc` `--enable-nvdec` `--enable-cuvid` |
+| `opencl` | hwaccel | cmake | Apache-2.0 | `--enable-opencl` |
+| `astcenc` | image-codec | cmake | Apache-2.0 | `--enable-libastcenc` |
+| `libjxl` | image-codec | cmake | BSD-3-Clause | `--enable-libjxl` |
 | `webp` | image-codec | cmake | BSD-3-Clause | `--enable-libwebp` |
+| `avisynth` | input | cmake | GPL-2.0-or-later | `--enable-avisynth` |
+| `highway` | misc | cmake | Apache-2.0 OR BSD-3-Clause | - |
+| `imath` | misc | cmake | BSD-3-Clause | - |
 | `librist` | network | meson | BSD-2-Clause AND Apache-2.0 AND MIT | `--enable-librist` |
 | `rabbitmq-c` | network | cmake | MIT | `--enable-librabbitmq` |
 | `srt` | network | cmake | MPL-2.0 | `--enable-libsrt` |
+| `zeromq` | network | cmake | MPL-2.0 | `--enable-libzmq` |
 | `libplacebo` | rendering | meson | LGPL-2.1-or-later | `--enable-libplacebo` |
 | `aribcaption` | subtitles | cmake | MIT | `--enable-libaribcaption` |
 | `freetype` | subtitles | meson | FTL | `--enable-libfreetype` |
