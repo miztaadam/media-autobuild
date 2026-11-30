@@ -1,0 +1,36 @@
+[recipe]
+name = "rabbitmq-c"
+version = "git"
+description = "RabbitMQ C AMQP 0-9-1 client library (librabbitmq)"
+category = "network"
+license = "MIT"
+homepage = "https://github.com/alanxz/rabbitmq-c"
+produces = ["lib/librabbitmq.a", "lib/pkgconfig/librabbitmq.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/alanxz/rabbitmq-c.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# SSL is off: FFmpeg's amqp protocol only uses the plain TCP socket, and it keeps OpenSSL out.
+cmake_flags = [
+    "-DBUILD_STATIC_LIBS={cmake_static}",
+    "-DENABLE_SSL_SUPPORT=OFF",
+    "-DBUILD_EXAMPLES=OFF",
+    "-DBUILD_TOOLS=OFF",
+    "-DBUILD_API_DOCS=OFF",
+    "-DBUILD_TESTING=OFF",
+]
+# Upstream names the Windows static archive after the MSVC convention ("librabbitmq.<soversion>"),
+# which MinGW turns into liblibrabbitmq.4.a / -llibrabbitmq.4. Give it the conventional name in the
+# archive, the .pc and the CMake package file (no-op for a shared build or once upstream fixes it).
+post_install = [
+    'cd "{prefix}/lib" && for f in liblibrabbitmq.*.a; do if [ -f "$f" ]; then mv -f "$f" librabbitmq.a; fi; done && for f in pkgconfig/librabbitmq.pc cmake/rabbitmq-c/rabbitmq-targets-*.cmake; do if [ -f "$f" ]; then sed -i -E "s/liblibrabbitmq\.[0-9]+\.a/librabbitmq.a/; s/-llibrabbitmq\.[0-9]+/-lrabbitmq/" "$f"; fi; done',
+]

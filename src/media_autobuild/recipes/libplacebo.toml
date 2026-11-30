@@ -24,7 +24,6 @@ pacman = [
     "{mingw_prefix}-vulkan-headers",
     "{mingw_prefix}-vulkan-loader",
     "{mingw_prefix}-xxhash",
-    "{mingw_prefix}-libdovi",
     "{mingw_prefix}-python-jinja",
     "{mingw_prefix}-python-glad",
 ]
@@ -51,12 +50,14 @@ meson_flags = [
     "-Dlcms=enabled",
     "-Dxxhash=enabled",
     "-Ddovi=enabled",
-    "-Dlibdovi=enabled",
+    "-Dlibdovi=disabled",
     "-Ddemos=false",
     "-Dtests=false",
     "-Dbench=false",
     "-Dfuzz=false",
 ]
+# libdovi stays off: it is a Rust static library, and a second one next to rav1e makes the final
+# link fail with duplicate Rust runtime symbols (rust_eh_personality).
 # A static libplacebo must not pull in the Vulkan loader (vulkan-1.dll): FFmpeg hands it the
 # loader entry point it resolved at runtime instead.
 static_flags = ["-Dvk-proc-addr=disabled"]

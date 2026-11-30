@@ -1,0 +1,26 @@
+[recipe]
+name = "svtjpegxs"
+version = "git"
+description = "Scalable Video Technology for JPEG XS encoder/decoder library (SVT-JPEG-XS)"
+category = "video-codec"
+license = "BSD-2-Clause-Patent"
+homepage = "https://github.com/OpenVisualCloud/SVT-JPEG-XS"
+produces = ["lib/libSvtJpegxs.a", "lib/pkgconfig/SvtJpegxs.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/OpenVisualCloud/SVT-JPEG-XS.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_APPS=OFF",
+    "-DBUILD_TESTING=OFF",
+    "-DJPEGXS_LTO=OFF",
+]

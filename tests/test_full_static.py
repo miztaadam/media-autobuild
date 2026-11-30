@@ -97,7 +97,7 @@ def test_pacman_recipe_validation_errors() -> None:
 def test_pacman_recipes_contribute_their_packages_to_the_plan(tmp_path: Path) -> None:
     plan = _full_plan(_engine(tmp_path))
     pkgs = plan.pacman_packages(Toolchain.UCRT64)
-    for expected in ("lame", "mpg123", "libjxl", "xvidcore", "libvpl", "shaderc", "dlfcn", "clang"):
+    for expected in ("lame", "mpg123", "openjpeg2", "xvidcore", "libvpl", "shaderc", "dlfcn", "clang"):
         assert f"mingw-w64-ucrt-x86_64-{expected}" in pkgs
     assert "mingw-w64-clang-x86_64-lame" in plan.pacman_packages(Toolchain.CLANG64)
 
@@ -131,7 +131,9 @@ def test_static_ffmpeg_configure_line_is_explicit_and_static(tmp_path: Path) -> 
         "--enable-zlib",
         "--enable-libx264",
         "--enable-libmp3lame",
-        "--enable-libjxl",
+        "--enable-libopenjpeg",
+        "--enable-libvvenc",
+        "--enable-libflite",
         "--enable-vulkan",
         "--enable-libplacebo",
         "--enable-libvpl",

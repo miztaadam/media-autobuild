@@ -1,0 +1,31 @@
+[recipe]
+name = "xeve"
+version = "git"
+description = "eXtra-fast Essential Video Encoder, MPEG-5 EVC main profile (xeve)"
+category = "video-codec"
+license = "BSD-3-Clause"
+homepage = "https://github.com/mpeg5/xeve"
+produces = ["lib/libxeve.a", "lib/pkgconfig/xeve.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/mpeg5/xeve.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DSET_PROF=MAIN",
+]
+post_install = [
+    'mv -f "{prefix}/lib/xeve/libxeve.a" "{prefix}/lib/libxeve.a"',
+    'rm -rf "{prefix}/lib/xeve" "{prefix}/lib/libxeve.dll.a" "{prefix}/bin/libxeve.dll" "{prefix}/bin/xeve_app.exe"',
+]
+
+[build.pc_replacements."xeve.pc"]
+"-L${libdir}/xeve" = ""

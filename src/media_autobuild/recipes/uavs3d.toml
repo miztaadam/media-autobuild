@@ -1,0 +1,24 @@
+[recipe]
+name = "uavs3d"
+version = "git"
+description = "AVS3 (IEEE 1857.10) video decoder library (uavs3d)"
+category = "video-codec"
+license = "BSD-3-Clause"
+homepage = "https://github.com/uavs3/uavs3d"
+produces = ["lib/libuavs3d.a", "lib/pkgconfig/uavs3d.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/uavs3/uavs3d.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DCOMPILE_10BIT=1",
+]

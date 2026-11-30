@@ -1,0 +1,30 @@
+[recipe]
+name = "quirc"
+version = "git"
+description = "QR code recognition library (libquirc)"
+category = "filter"
+license = "ISC"
+homepage = "https://github.com/dlbeer/quirc"
+produces = ["lib/libquirc.a", "include/quirc.h"]
+
+[source]
+type = "git"
+url = "https://github.com/dlbeer/quirc.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["make"]
+
+[build]
+system = "custom"
+out_of_tree = false
+# Upstream's default and install targets build the SDL/OpenCV/V4L demos and a .so, and install with
+# "-o root -g root"; only the static archive is built and header + archive are installed by hand.
+# SDL_CFLAGS/OPENCV_CFLAGS are emptied because the Makefile captures pkg-config's *error text*
+# (which contains a backquote) into the compile flags when sdl/opencv4 are not installed.
+custom_commands = [
+    'cd "{src}" && make clean && make -j{jobs} libquirc.a SDL_CFLAGS= OPENCV_CFLAGS=',
+    'mkdir -p "{prefix}/include" "{prefix}/lib" && install -m 0644 "{src}/lib/quirc.h" "{prefix}/include/quirc.h" && install -m 0644 "{src}/libquirc.a" "{prefix}/lib/libquirc.a"',
+]

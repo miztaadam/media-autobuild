@@ -1,0 +1,29 @@
+[recipe]
+name = "vvenc"
+version = "git"
+description = "Fraunhofer Versatile Video Encoder, H.266/VVC (VVenC)"
+category = "video-codec"
+license = "BSD-3-Clause-Clear"
+homepage = "https://github.com/fraunhoferhhi/vvenc"
+produces = ["lib/libvvenc.a", "lib/pkgconfig/libvvenc.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/fraunhoferhhi/vvenc.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DVVENC_LIBRARY_ONLY=ON",
+    "-DVVENC_ENABLE_LINK_TIME_OPT=OFF",
+    "-DVVENC_ENABLE_WERROR=OFF",
+]
+
+[build.pc_fixups]
+"libvvenc.pc" = ["-lstdc++"]

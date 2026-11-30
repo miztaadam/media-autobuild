@@ -1,0 +1,26 @@
+[recipe]
+name = "oapv"
+version = "git"
+description = "Open Advanced Professional Video (APV) codec library (openapv)"
+category = "video-codec"
+license = "BSD-3-Clause"
+homepage = "https://github.com/AcademySoftwareFoundation/openapv"
+produces = ["lib/liboapv.a", "lib/pkgconfig/oapv.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/AcademySoftwareFoundation/openapv.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DOAPV_BUILD_STATIC_LIB=ON",
+    "-DOAPV_BUILD_SHARED_LIB=OFF",
+    "-DOAPV_BUILD_APPS=OFF",
+]

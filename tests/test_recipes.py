@@ -102,7 +102,7 @@ def test_license_ceiling_filters_the_library_set() -> None:
     assert "fdk-aac" in gpl.skipped_optional
 
     lgpl = dag.resolve(["ffmpeg"], license_tier=LicenseTier.LGPL, include_all_optional=True)
-    for gpl_only in ("x264", "x265", "xvid", "rubberband", "vidstab", "frei0r", "libcdio", "libdvdnav"):
+    for gpl_only in ("x264", "x265", "xvid", "rubberband", "vidstab", "frei0r", "libcdio", "libdvdnav", "davs2", "xavs2"):
         assert gpl_only not in lgpl.order, gpl_only
-    for permissive in ("dav1d", "opus", "lame", "libjxl", "openjpeg", "libvpl"):
+    for permissive in ("dav1d", "opus", "lame", "openjpeg", "libvpl", "vvenc", "whisper"):
         assert permissive in lgpl.order, permissive

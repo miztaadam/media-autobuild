@@ -1,0 +1,52 @@
+[recipe]
+name = "whisper"
+version = "git"
+description = "whisper.cpp speech recognition library with the bundled ggml CPU backend"
+category = "audio-filter"
+license = "MIT"
+homepage = "https://github.com/ggml-org/whisper.cpp"
+produces = ["lib/libwhisper.a", "lib/libggml.a", "lib/pkgconfig/whisper.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/ggml-org/whisper.cpp.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# GGML_OPENMP=OFF: ggml's own thread pool is used, so libgomp never enters the link.
+# GGML_NATIVE=OFF: no -march=native. The instruction sets below are what upstream enables for a
+# non-native x86 build (x86-64-v3); they only apply to the ggml-cpu objects, i.e. the whisper
+# filter needs an AVX2 CPU at run time. Switch all six to OFF for a plain x86-64 (slow) build.
+cmake_flags = [
+    "-DWHISPER_BUILD_EXAMPLES=OFF",
+    "-DWHISPER_BUILD_TESTS=OFF",
+    "-DWHISPER_BUILD_SERVER=OFF",
+    "-DWHISPER_USE_SYSTEM_GGML=OFF",
+    "-DGGML_OPENMP=OFF",
+    "-DGGML_CCACHE=OFF",
+    "-DGGML_NATIVE=OFF",
+    "-DGGML_SSE42=ON",
+    "-DGGML_AVX=ON",
+    "-DGGML_AVX2=ON",
+    "-DGGML_FMA=ON",
+    "-DGGML_F16C=ON",
+    "-DGGML_BMI2=ON",
+]
+# Two upstream warts break "-l" linking of the static archives on MinGW, both fixed after install:
+#  * ggml drops the "lib" prefix on Windows, so its archives are installed as ggml.a, ggml-cpu.a
+#    and ggml-base.a, which "-lggml" never finds; they get their conventional names back;
+#  * whisper.pc / parakeet.pc list "-lggml -lggml-base -l<lib>": wrong order for static archives
+#    and without ggml-cpu. The Libs line is rewritten in dependency order.
+post_install = [
+    'if [ "{lib_type}" = "static" ]; then cd "{prefix}/lib" && for n in ggml ggml-cpu ggml-base; do if [ -f "$n.a" ]; then mv -f "$n.a" "lib$n.a"; fi; done && for n in whisper parakeet; do if [ -f "pkgconfig/$n.pc" ]; then sed -i "s|^Libs:.*|Libs: -L\${{libdir}} -l$n -lggml -lggml-cpu -lggml-base|" "pkgconfig/$n.pc"; fi; done; fi',
+]
+
+[build.pc_fixups]
+"whisper.pc" = ["-lstdc++"]
+"parakeet.pc" = ["-lstdc++"]
