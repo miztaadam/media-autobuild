@@ -45,3 +45,7 @@ meson_flags = [
 
 [build.pc_fixups]
 "libplacebo.pc" = ["-lstdc++", "-lshlwapi", "-lversion"]
+
+[build.pc_replacements."libplacebo.pc"]
+"shaderc" = "shaderc_combined"
+"spirv-cross-c-shared" = "spirv-cross-c"

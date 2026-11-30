@@ -262,6 +262,13 @@ def _cmd_package(args: argparse.Namespace, style: Style) -> int:
     print(f"  Binaries : {', '.join(b.name for b in res.binaries)}")
     if res.dlls:
         print(f"  DLLs     : {len(res.dlls)} bundled")
+    if res.non_system_dlls and config.static_libs and not args.include_dlls:
+        for name, dll_list in sorted(res.non_system_dlls.items()):
+            print(
+                style.yellow(
+                    f"  WARN     : {name} imports non-system DLL(s): {', '.join(dll_list)}"
+                )
+            )
     if res.verified:
         for name, ok in res.verified.items():
             badge = style.green("OK") if ok else style.yellow("WARN")

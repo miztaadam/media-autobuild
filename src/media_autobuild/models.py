@@ -100,8 +100,13 @@ class BuildSpec:
     # Extra flags injected when license tier is gpl or nonfree (used by ffmpeg/mpv).
     gpl_flags: tuple[str, ...] = ()
     nonfree_flags: tuple[str, ...] = ()
+    # Extra flags injected based on config.static_libs (True -> static_flags, False -> shared_flags).
+    static_flags: tuple[str, ...] = ()
+    shared_flags: tuple[str, ...] = ()
     # Static pkg-config Libs.private fixups: {"foo.pc": ("-lstdc++", "-lws2_32")}
     pc_fixups: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # Static pkg-config token replacements: {"libplacebo.pc": {"shaderc": "shaderc_combined"}}
+    pc_replacements: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

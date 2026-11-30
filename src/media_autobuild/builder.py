@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import threading
 import time
@@ -18,6 +19,7 @@ from media_autobuild.models import (
     BuildSummary,
     LicenseTier,
     Recipe,
+    Toolchain,
 )
 from media_autobuild.msys2 import Msys2Env, Msys2Error, read_log_tail, win_to_msys_path
 from media_autobuild.state import BuildState
@@ -58,6 +60,31 @@ def apply_pc_fixups(prefix_dir: Path, pc_fixups: dict[str, tuple[str, ...]]) -> 
     return modified
 
 
+def apply_pc_replacements(
+    prefix_dir: Path, pc_replacements: dict[str, dict[str, str]]
+) -> list[Path]:
+    """Idempotently replace shared pkg-config tokens with static equivalents in installed .pc files."""
+    if not pc_replacements:
+        return []
+    modified: list[Path] = []
+    search_dirs = [prefix_dir / "lib" / "pkgconfig", prefix_dir / "share" / "pkgconfig"]
+    for pc_name, replacements in pc_replacements.items():
+        if not replacements:
+            continue
+        pc_path = next((d / pc_name for d in search_dirs if (d / pc_name).is_file()), None)
+        if pc_path is None:
+            continue
+        original = pc_path.read_text(encoding="utf-8", errors="replace")
+        text = original
+        for old_tok, new_tok in replacements.items():
+            pattern = re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(old_tok)}(?![A-Za-z0-9_-])")
+            text = pattern.sub(new_tok, text)
+        if text != original:
+            pc_path.write_text(text, encoding="utf-8")
+            modified.append(pc_path)
+    return modified
+
+
 class BuildEngine:
     """Executes a resolved BuildPlan inside an MSYS2/MinGW-w64 environment."""
 
@@ -91,6 +118,8 @@ class BuildEngine:
             self._raw_emit(msg)
 
     def template_vars(self, recipe: Recipe, src_dir: Path, build_dir: Path) -> dict[str, str]:
+        is_clang = self.config.toolchain == Toolchain.CLANG64
+        static_ld_list = ["-static"] if is_clang else ["-static", "-static-libgcc", "-static-libstdc++"]
         return {
             "prefix": win_to_msys_path(self.prefix_dir),
             "src": win_to_msys_path(src_dir),
@@ -103,10 +132,17 @@ class BuildEngine:
             "cmake_shared": "OFF" if self.config.static_libs else "ON",
             "cmake_static": "ON" if self.config.static_libs else "OFF",
             "meson_default_library": "static" if self.config.static_libs else "shared",
+            "meson_prefer_static": "true" if self.config.static_libs else "false",
+            "static_ldflags": " ".join(static_ld_list),
+            "meson_static_link_args": ",".join(static_ld_list),
         }
 
     def collect_dynamic_flags(self, recipe: Recipe, active_deps: list[str]) -> list[str]:
         flags: list[str] = []
+        if self.config.static_libs:
+            flags.extend(recipe.build.static_flags)
+        else:
+            flags.extend(recipe.build.shared_flags)
         if self.config.license in (LicenseTier.GPL, LicenseTier.NONFREE):
             flags.extend(recipe.build.gpl_flags)
         if self.config.license == LicenseTier.NONFREE:
@@ -170,7 +206,8 @@ class BuildEngine:
                 f'meson setup "{tvars["build"]}" "{tvars["src"]}" '
                 f'--prefix="{tvars["prefix"]}" '
                 f"--buildtype=release "
-                f"--default-library={tvars['meson_default_library']}"
+                f"--default-library={tvars['meson_default_library']} "
+                f"-Dprefer_static={tvars['meson_prefer_static']}"
             )
             if ms_flags:
                 cfg_line += " " + " ".join(ms_flags)
@@ -355,6 +392,8 @@ class BuildEngine:
 
             if self.config.static_libs and recipe.build.pc_fixups:
                 apply_pc_fixups(self.prefix_dir, recipe.build.pc_fixups)
+            if self.config.static_libs and recipe.build.pc_replacements:
+                apply_pc_replacements(self.prefix_dir, recipe.build.pc_replacements)
 
             self.state.record_success(recipe.name, fingerprint, source_rev)
             elapsed = time.monotonic() - t0
