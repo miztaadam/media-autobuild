@@ -22,6 +22,17 @@ Build static or shared **FFmpeg**, **mpv**, and 21 supporting codec, subtitle, f
 
 ### Install
 
+**Option A — Standalone Windows `.exe` (no Python required)**  
+Download `media-autobuild-windows-x86_64.exe` from the [GitHub Releases](https://github.com/miztaadam/media-autobuild/releases/latest) page.
+
+**Option B — Install via `pip` directly from GitHub**
+
+```powershell
+py -m pip install git+https://github.com/miztaadam/media-autobuild.git
+```
+
+**Option C — Local editable install (development)**
+
 ```powershell
 git clone https://github.com/miztaadam/media-autobuild.git
 cd media-autobuild

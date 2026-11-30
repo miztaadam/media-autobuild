@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tomllib
 from importlib import resources
 from pathlib import Path
@@ -124,12 +125,18 @@ class RecipeRegistry:
     @classmethod
     def load_default(cls, extra_dir: Path | None = None) -> "RecipeRegistry":
         reg = cls()
-        bundled = resources.files("media_autobuild").joinpath("recipes")
-        for entry in sorted(bundled.iterdir(), key=lambda p: p.name):
-            if entry.name.endswith(".toml"):
-                text = entry.read_text(encoding="utf-8")
-                recipe = parse_recipe_dict(tomllib.loads(text), recipe_path=Path(entry.name))
-                reg.register(recipe)
+        meipass = getattr(sys, "_MEIPASS", None)
+        frozen_recipes = Path(meipass) / "media_autobuild" / "recipes" if meipass else None
+        if frozen_recipes is not None and frozen_recipes.is_dir():
+            for path in sorted(frozen_recipes.glob("*.toml")):
+                reg.register(load_recipe_file(path))
+        else:
+            bundled = resources.files("media_autobuild").joinpath("recipes")
+            for entry in sorted(bundled.iterdir(), key=lambda p: p.name):
+                if entry.name.endswith(".toml"):
+                    text = entry.read_text(encoding="utf-8")
+                    recipe = parse_recipe_dict(tomllib.loads(text), recipe_path=Path(entry.name))
+                    reg.register(recipe)
         if extra_dir is not None and extra_dir.is_dir():
             for path in sorted(extra_dir.glob("*.toml")):
                 reg.register(load_recipe_file(path))
