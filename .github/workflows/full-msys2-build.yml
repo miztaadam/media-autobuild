@@ -86,54 +86,12 @@ jobs:
       - name: Smoke-test ffmpeg.exe outside MSYS2
         if: ${{ !cancelled() }}
         shell: pwsh
+        # Runs every external encoder / filter the build contains on a second of synthetic input.
+        # The script starts ffmpeg.exe with only the Windows system directories on PATH, so the
+        # binary cannot be getting any DLL from MSYS2.
         run: |
-          # Run from a clean directory with a minimal PATH: nothing from MSYS2 may be needed.
-          $ff = Join-Path $PWD "out\bin\ffmpeg.exe"
-          $tmp = Join-Path $env:RUNNER_TEMP "ffsmoke"
-          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          Set-Location $tmp
-          & $ff -hide_banner -version
-          if ($LASTEXITCODE -ne 0) { throw "ffmpeg -version failed" }
-          & $ff -hide_banner -buildconf
-          $encoders = (& $ff -hide_banner -encoders) -join "`n"
-          $filters = (& $ff -hide_banner -filters) -join "`n"
-          # Encode one second of test video/audio with every encoder / filter of interest that this
-          # build contains (which ones exist depends on the selected profile).
-          $video = [ordered]@{
-            libx264 = 'mp4'; libx265 = 'mp4'; libsvtav1 = 'mp4'; 'libaom-av1' = 'mkv'; libvpx = 'webm'
-            'libvpx-vp9' = 'webm'; librav1e = 'mkv'; libxvid = 'avi'; libtheora = 'ogv'; libopenh264 = 'mp4'
-            libkvazaar = 'mkv'; libvvenc = 'mkv'; libwebp = 'webp'; libjxl = 'jxl'; libopenjpeg = 'jp2'
-          }
-          $audio = [ordered]@{
-            libmp3lame = 'mp3'; libopus = 'opus'; libvorbis = 'ogg'; libtwolame = 'mp2'; libshine = 'mp3'
-            libspeex = 'spx'; 'libfdk_aac' = 'm4a'
-          }
-          $ran = 0
-          foreach ($enc in $video.Keys) {
-            if ($encoders -notmatch "(?m)^\s*V\S*\s+$([regex]::Escape($enc))\s") { continue }
-            $out = "v_$enc.$($video[$enc])"
-            $frames = if ($enc -in 'libwebp', 'libjxl', 'libopenjpeg') { @('-frames:v', '1') } else { @() }
-            & $ff -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=320x240:rate=25:duration=1" -pix_fmt yuv420p -c:v $enc @frames $out
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw "video encode with $enc failed" }
-            $ran++
-          }
-          foreach ($enc in $audio.Keys) {
-            if ($encoders -notmatch "(?m)^\s*A\S*\s+$([regex]::Escape($enc))\s") { continue }
-            $out = "a_$enc.$($audio[$enc])"
-            & $ff -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=1" -c:a $enc $out
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw "audio encode with $enc failed" }
-            $ran++
-          }
-          $chain = @()
-          if ($filters -match '\szscale\s') { $chain += 'zscale=w=160:h=120' }
-          if ($filters -match '\sdrawtext\s') { $chain += "drawtext=text=ok:fontfile='C\:/Windows/Fonts/arial.ttf'" }
-          if ($chain.Count -gt 0) {
-            & $ff -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=320x240:rate=25:duration=1" -vf ($chain -join ',') -f null -
-            if ($LASTEXITCODE -ne 0) { throw "filter chain $($chain -join ',') failed" }
-            $ran++
-          }
-          Write-Host "Smoke test passed: $ran encode/filter runs."
+          python .github/scripts/ffmpeg_smoke.py out\bin\ffmpeg.exe
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg smoke test failed (exit $LASTEXITCODE)" }
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
