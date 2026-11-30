@@ -11,6 +11,7 @@ produces = ["lib/libplacebo.a", "lib/pkgconfig/libplacebo.pc"]
 type = "git"
 url = "https://code.videolan.org/videolan/libplacebo.git"
 ref = "HEAD"
+shallow = false
 submodules = true
 
 [dependencies]

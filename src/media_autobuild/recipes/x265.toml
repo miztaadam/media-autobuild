@@ -12,6 +12,7 @@ type = "git"
 url = "https://bitbucket.org/multicoreware/x265_git.git"
 ref = "HEAD"
 subdir = "source"
+shallow = false
 
 [dependencies]
 required = []

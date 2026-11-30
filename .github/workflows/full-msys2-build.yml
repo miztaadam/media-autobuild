@@ -1,0 +1,81 @@
+name: Full MSYS2 Build (23 Recipes)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Build profile to compile"
+        required: false
+        default: "full"
+        type: choice
+        options:
+          - minimal
+          - standard
+          - full
+          - streaming
+          - lgpl
+      toolchain:
+        description: "MSYS2 MinGW-w64 toolchain"
+        required: false
+        default: "ucrt64"
+        type: choice
+        options:
+          - ucrt64
+          - mingw64
+          - clang64
+  schedule:
+    # Weekly Sunday 04:00 UTC full health check
+    - cron: "0 4 * * 0"
+
+jobs:
+  build-all:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+      - name: Install media-autobuild
+        shell: pwsh
+        run: python -m pip install -e .
+      - name: Build selected profile end-to-end
+        shell: pwsh
+        run: |
+          $profile = "${{ inputs.profile || 'full' }}"
+          $toolchain = "${{ inputs.toolchain || 'ucrt64' }}"
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          media-autobuild plan --profile "$profile" --toolchain "$toolchain" --pacman
+          media-autobuild build --profile "$profile" --toolchain "$toolchain" --msys2-root "$msysRoot"
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $profile = "${{ inputs.profile || 'full' }}"
+          $toolchain = "${{ inputs.toolchain || 'ucrt64' }}"
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          media-autobuild package --profile "$profile" --toolchain "$toolchain" --msys2-root "$msysRoot" -o "media-autobuild-$profile-$toolchain.zip"
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: logs/*.log
+          if-no-files-found: ignore
+      - name: Upload portable media zip
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-autobuild-bundle
+          path: media-autobuild-*.zip
+          retention-days: 7

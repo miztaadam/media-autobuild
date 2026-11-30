@@ -24,4 +24,7 @@ meson_flags = [
     "-Ddocs=disabled",
     "-Dtests=disabled",
     "-Dextra-programs=disabled",
+    "-Ddeep-plc=disabled",
+    "-Ddred=disabled",
+    "-Dosce=disabled",
 ]

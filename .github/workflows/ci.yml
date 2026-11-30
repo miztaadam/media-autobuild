@@ -60,6 +60,17 @@ jobs:
           }
           Write-Host "Detected MSYS2 root: $msysRoot"
           media-autobuild doctor --msys2-root "$msysRoot" --toolchain ucrt64
+      - name: Verify all 23 recipes' pacman dependencies resolve in MSYS2
+        shell: pwsh
+        run: |
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          $pkgs = python -c "from media_autobuild.registry import RecipeRegistry; from media_autobuild.dag import DependencyGraph; from media_autobuild.models import LicenseTier, Toolchain; p = DependencyGraph(RecipeRegistry.load_default()).resolve(['ffmpeg','mpv'], license_tier=LicenseTier.NONFREE, include_all_optional=True); print(' '.join(p.pacman_packages(Toolchain.UCRT64)))"
+          Write-Host "Checking pacman packages: $pkgs"
+          & "$msysRoot\usr\bin\bash.exe" -lc "pacman -Sy --noconfirm >/dev/null && pacman -Sp $pkgs >/dev/null"
+          if ($LASTEXITCODE -ne 0) { throw "One or more pacman packages failed to resolve in MSYS2!" }
       - name: Compile real recipes (ffnvcodec + opus) end-to-end
         shell: pwsh
         run: |
