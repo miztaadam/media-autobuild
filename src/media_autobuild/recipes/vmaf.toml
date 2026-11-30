@@ -16,7 +16,7 @@ subdir = "libvmaf"
 [dependencies]
 required = []
 optional = []
-pacman = ["{mingw_prefix}-nasm", "xxd"]
+pacman = ["{mingw_prefix}-nasm", "vim"]
 
 [build]
 system = "meson"

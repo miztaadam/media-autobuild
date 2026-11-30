@@ -11,6 +11,7 @@ produces = ["lib/libopus.a", "lib/pkgconfig/opus.pc"]
 type = "git"
 url = "https://gitlab.xiph.org/xiph/opus.git"
 ref = "HEAD"
+shallow = false
 
 [dependencies]
 required = []
