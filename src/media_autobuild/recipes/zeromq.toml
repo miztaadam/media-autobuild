@@ -1,0 +1,56 @@
+[recipe]
+name = "zeromq"
+version = "git"
+description = "ZeroMQ lightweight messaging kernel (libzmq), plain-socket build without generic global symbols"
+category = "network"
+license = "MPL-2.0"
+homepage = "https://github.com/zeromq/libzmq"
+produces = ["lib/libzmq.a", "lib/pkgconfig/libzmq.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/zeromq/libzmq.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# Everything that would put generically named globals into libzmq.a is switched off:
+#  * ENABLE_DRAFTS/ENABLE_WS=OFF: a git checkout defaults to the draft API, which turns the
+#    WebSocket transport on and with it the bundled SHA-1 (sha1_init/sha1_loop/sha1_pad/
+#    sha1_result, the symbols that collide with libssh in a static link);
+#  * ENABLE_CURVE=OFF: no libsodium (FFmpeg's zmq filter and protocol only use plain sockets);
+#  * POLLER=select: the CMake default on MinGW is the bundled wepoll, which exports epoll_create,
+#    epoll_ctl, epoll_wait ...; select is what MSYS2's own libzmq package uses. On Windows the
+#    ipc:// transport refuses to compile with select, so its header check (afunix.h) is
+#    pre-answered with ZMQ_HAVE_IPC=OFF - MSYS2's package has no ipc:// either.
+# WITH_PERF_TOOL only exists in a shared build (cmake reports it as unused for a static one).
+cmake_flags = [
+    "-DBUILD_SHARED={cmake_shared}",
+    "-DBUILD_STATIC={cmake_static}",
+    "-DBUILD_TESTS=OFF",
+    "-DWITH_PERF_TOOL=OFF",
+    "-DWITH_DOCS=OFF",
+    "-DENABLE_CPACK=OFF",
+    "-DENABLE_DRAFTS=OFF",
+    "-DENABLE_WS=OFF",
+    "-DENABLE_CURVE=OFF",
+    "-DWITH_LIBSODIUM=OFF",
+    "-DWITH_LIBBSD=OFF",
+    "-DPOLLER=select",
+    "-DZMQ_HAVE_IPC=OFF",
+]
+
+# libzmq.a calls pthread_* through libstdc++'s std::mutex/condition_variable; upstream's .pc lists
+# -lstdc++ -lws2_32 -liphlpapi only.
+[build.pc_fixups]
+"libzmq.pc" = ["-lpthread"]
+
+# zmq.h declares every function __declspec(dllimport) unless ZMQ_STATIC is defined; carrying the
+# define in Cflags makes FFmpeg's pkg-config check link the static archive without extra flags.
+[build.pc_replacements."libzmq.pc"]
+"-I${includedir}" = "-I${includedir} -DZMQ_STATIC"
