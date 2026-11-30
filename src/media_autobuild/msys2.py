@@ -159,7 +159,22 @@ class Msys2Env:
             env.update(extra_env)
         return env
 
-    def format_bash_command(self, command: str) -> list[str]:
+    def format_bash_command(
+        self,
+        command: str,
+        *,
+        env: Mapping[str, str] | None = None,
+    ) -> list[str]:
+        """Build `bash -lc` argv, re-exporting build paths so /etc/profile cannot clobber them."""
+        if env:
+            reexport_keys = ("PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR", "ACLOCAL_PATH", "PATH")
+            exports = [
+                f"{k}={shlex.quote(env[k])}"
+                for k in reexport_keys
+                if k in env and env[k]
+            ]
+            if exports:
+                command = f"export {' '.join(exports)} && {command}"
         return [str(self.bash_exe), "-lc", command]
 
     def run_bash(
@@ -173,7 +188,7 @@ class Msys2Env:
         stream: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         """Run a command inside MSYS2 bash -lc, optionally streaming output and logging."""
-        argv = self.format_bash_command(command)
+        argv = self.format_bash_command(command, env=env)
         if dry_run:
             return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
         if not self.is_installed():

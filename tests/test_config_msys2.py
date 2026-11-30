@@ -54,3 +54,6 @@ def test_msys2_build_env_sets_toolchain_and_pkgconfig(tmp_path: Path) -> None:
     assert env["CHERE_INVOKING"] == "1"
     assert "/ucrt64/lib/pkgconfig" in env["PKG_CONFIG_PATH"]
     assert "/ucrt64/bin" in env["PATH"]
+    argv = msys.format_bash_command("echo hi", env=env)
+    assert "export PKG_CONFIG_PATH=" in argv[-1]
+    assert "&& echo hi" in argv[-1]
