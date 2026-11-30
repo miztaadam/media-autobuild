@@ -128,6 +128,16 @@ def test_apply_pc_replacements_idempotent(tmp_path: Path) -> None:
     # Second call must be a no-op (must not turn shaderc_combined into shaderc_combined_combined)
     assert apply_pc_replacements(tmp_path, repl) == []
 
+    # Verify x265.pc -lgcc_s stripping (avoids _Unwind_Resume collision with static libgcc_eh.a)
+    x265_pc = pc_dir / "x265.pc"
+    x265_pc.write_text("Name: x265\nLibs.private: -lstdc++ -lgcc_s -lgcc -lpthread\n", encoding="utf-8")
+    x265_repl = RecipeRegistry.load_default().get("x265").build.pc_replacements
+    assert apply_pc_replacements(tmp_path, x265_repl) == [x265_pc]
+    x265_text = x265_pc.read_text(encoding="utf-8")
+    assert "-lgcc_s" not in x265_text
+    assert "-lgcc" in x265_text
+    assert apply_pc_replacements(tmp_path, x265_repl) == []
+
 
 def test_static_and_shared_linker_flags_for_ffmpeg_and_mpv(tmp_path: Path) -> None:
     from media_autobuild.builder import BuildEngine

@@ -32,3 +32,6 @@ cmake_flags = [
 
 [build.pc_fixups]
 "x265.pc" = ["-lstdc++", "-lpthread"]
+
+[build.pc_replacements."x265.pc"]
+"-lgcc_s" = ""
