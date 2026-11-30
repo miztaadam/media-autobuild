@@ -12,8 +12,10 @@ from media_autobuild import __version__
 from media_autobuild.builder import BuildEngine
 from media_autobuild.config import DEFAULT_CONFIG_FILENAME, PROFILES, BuildConfig
 from media_autobuild.dag import DependencyError, DependencyGraph
+from media_autobuild.lock import DEFAULT_LOCK_FILENAME, LockError, Lockfile, generate_lockfile
 from media_autobuild.models import BuildStatus, LicenseTier, Toolchain
-from media_autobuild.msys2 import Msys2Env
+from media_autobuild.msys2 import Msys2Env, Msys2Error
+from media_autobuild.packager import package_build
 from media_autobuild.registry import RecipeRegistry
 from media_autobuild.ui import Style, format_table
 from media_autobuild.wizard import run_wizard
@@ -144,12 +146,16 @@ def _cmd_build(args: argparse.Namespace, style: Style) -> int:
         print(style.red(f"Dependency resolution failed: {exc}"), file=sys.stderr)
         return 1
 
-    engine = BuildEngine(config, on_event=print)
+    lock_path = Path(args.lockfile) if getattr(args, "lockfile", None) else Path(DEFAULT_LOCK_FILENAME)
+    locked_revs = Lockfile.load(lock_path).commit_map() if lock_path.is_file() else {}
+
+    engine = BuildEngine(config, on_event=print, locked_revs=locked_revs)
     summary = engine.build_plan(
         plan,
         force=args.force,
         dry_run=args.dry_run,
         only=args.only,
+        stream=args.stream,
     )
 
     if args.dry_run and args.verbose:
@@ -171,10 +177,95 @@ def _cmd_build(args: argparse.Namespace, style: Style) -> int:
     ]
     print(format_table(["Recipe", "Status", "Duration", "Detail"], rows))
     if not summary.ok:
+        for failed in summary.failed:
+            if failed.log_tail:
+                print(style.red(f"\n--- Last 40 log lines for {failed.recipe} ---"), file=sys.stderr)
+                print(failed.log_tail, file=sys.stderr)
         print(style.red(f"\nBuild failed ({len(summary.failed)} recipe(s) errored)."), file=sys.stderr)
         return 1
     status_word = "Dry-run complete" if args.dry_run else "Build succeeded"
     print(style.green(f"\n{status_word} in {summary.total_duration_sec:.2f}s."))
+    return 0
+
+
+def _cmd_bootstrap(args: argparse.Namespace, style: Style) -> int:
+    config = _load_config_from_args(args)
+    env = Msys2Env(config.msys2_root, toolchain=config.toolchain)
+    print(style.banner("MSYS2 Bootstrap", f"Target: {env.root} ({env.toolchain.msystem})"))
+    try:
+        steps = env.bootstrap(
+            archive_url=args.url,
+            dry_run=args.dry_run,
+            on_event=print,
+        )
+    except Msys2Error as exc:
+        print(style.red(f"Bootstrap failed: {exc}"), file=sys.stderr)
+        return 1
+    verb = "Planned" if args.dry_run else "Completed"
+    print(style.green(f"\n{verb} {len(steps)} bootstrap step(s)."))
+    return 0
+
+
+def _cmd_lock(args: argparse.Namespace, style: Style) -> int:
+    config = _load_config_from_args(args)
+    registry = RecipeRegistry.load_default(extra_dir=config.recipes_dir)
+    targets = args.targets or config.targets
+    dag = DependencyGraph(registry)
+    try:
+        plan = dag.resolve(
+            targets,
+            enabled_optional=() if args.no_optional else config.optional_deps,
+            disabled=config.disabled_deps,
+            license_tier=config.license,
+            include_all_optional=args.all_optional,
+        )
+    except DependencyError as exc:
+        print(style.red(f"Dependency resolution failed: {exc}"), file=sys.stderr)
+        return 1
+
+    selected = [plan.recipes[name] for name in plan.order]
+    sources_dir = config.resolved_work_dir() / "src"
+    try:
+        lock = generate_lockfile(selected, sources_dir=sources_dir, from_local=args.from_local)
+    except LockError as exc:
+        print(style.red(f"Lock failed: {exc}"), file=sys.stderr)
+        return 1
+
+    out = Path(args.output)
+    lock.save(out)
+    print(style.green(f"Locked {len(lock.entries)} recipe(s) to {out}"))
+    return 0
+
+
+def _cmd_package(args: argparse.Namespace, style: Style) -> int:
+    config = _load_config_from_args(args)
+    out_zip = Path(args.output) if args.output else None
+    try:
+        res = package_build(
+            config,
+            output_zip=out_zip,
+            strip=not args.no_strip,
+            verify=not args.no_verify,
+            include_dlls=args.include_dlls,
+            dry_run=args.dry_run,
+        )
+    except Exception as exc:
+        print(style.red(f"Packaging failed: {exc}"), file=sys.stderr)
+        return 1
+
+    if args.dry_run:
+        print(style.bold(f"Dry-run package -> {res.archive_path}"))
+        print(f"  Discovered binaries: {', '.join(b.name for b in res.binaries) or '(none)'}")
+        return 0
+
+    print(style.green(f"Created package: {res.archive_path}"))
+    print(f"  Binaries : {', '.join(b.name for b in res.binaries)}")
+    if res.dlls:
+        print(f"  DLLs     : {len(res.dlls)} bundled")
+    if res.verified:
+        for name, ok in res.verified.items():
+            badge = style.green("OK") if ok else style.yellow("WARN")
+            print(f"  Verify   : {name} -> {badge}")
     return 0
 
 
@@ -307,11 +398,37 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--force", action="store_true", help="Rebuild even if up-to-date")
     p_build.add_argument("--dry-run", action="store_true", help="Plan and print build steps without executing")
     p_build.add_argument("-v", "--verbose", action="store_true", help="Show full commands in dry-run")
+    p_build.add_argument("--stream", action="store_true", help="Stream compiler output live to console")
+    p_build.add_argument("--lockfile", help=f"Path to lockfile (default: {DEFAULT_LOCK_FILENAME})")
     p_build.add_argument("--no-optional", action="store_true", help="Disable all optional dependencies")
     p_build.add_argument("--all-optional", action="store_true", help="Enable all license-compatible optional deps")
     p_build.add_argument("--no-pacman", action="store_true", help="Skip pacman package installation")
     p_build.add_argument("--only", help="Build only a single recipe from the resolved plan")
     p_build.set_defaults(func=_cmd_build)
+
+    # bootstrap
+    p_boot = sub.add_parser("bootstrap", parents=[common], help="Download and initialize a fresh MSYS2 installation")
+    p_boot.add_argument("--url", help="Custom MSYS2 .sfx.exe download URL")
+    p_boot.add_argument("--dry-run", action="store_true", help="Print bootstrap steps without executing")
+    p_boot.set_defaults(func=_cmd_bootstrap)
+
+    # lock
+    p_lock = sub.add_parser("lock", parents=[common], help="Pin exact git commits into media-autobuild.lock")
+    p_lock.add_argument("targets", nargs="*", help="Target recipes to lock")
+    p_lock.add_argument("-o", "--output", default=DEFAULT_LOCK_FILENAME, help="Lockfile output path")
+    p_lock.add_argument("--from-local", action="store_true", help="Read SHAs from existing local clones instead of remote")
+    p_lock.add_argument("--no-optional", action="store_true", help="Disable optional dependencies")
+    p_lock.add_argument("--all-optional", action="store_true", help="Include all license-compatible optional deps")
+    p_lock.set_defaults(func=_cmd_lock)
+
+    # package
+    p_pkg = sub.add_parser("package", parents=[common], help="Strip, verify, and zip built binaries")
+    p_pkg.add_argument("-o", "--output", help="Output .zip path")
+    p_pkg.add_argument("--no-strip", action="store_true", help="Skip stripping debug symbols")
+    p_pkg.add_argument("--no-verify", action="store_true", help="Skip -version smoke checks")
+    p_pkg.add_argument("--include-dlls", action="store_true", help="Bundle non-system MinGW runtime DLLs")
+    p_pkg.add_argument("--dry-run", action="store_true", help="Show discovered binaries without creating zip")
+    p_pkg.set_defaults(func=_cmd_package)
 
     # doctor
     p_doc = sub.add_parser("doctor", parents=[common], help="Inspect MSYS2/MinGW-w64 toolchain health")

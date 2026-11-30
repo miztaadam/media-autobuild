@@ -59,11 +59,18 @@ media-autobuild plan --profile full --dot > graph.dot
 # Dry-run a build to inspect every generated MSYS2 bash command
 media-autobuild build --profile full --dry-run --verbose
 
-# Check MSYS2/MinGW-w64 toolchain health
+# Check MSYS2/MinGW-w64 toolchain health (or auto-bootstrap on a fresh PC)
 media-autobuild doctor
+media-autobuild bootstrap
 
-# Run the real build (uses media-autobuild.toml if present)
-media-autobuild build
+# Pin exact upstream git SHAs for reproducible builds
+media-autobuild lock --profile full
+
+# Run the real build (uses media-autobuild.toml & media-autobuild.lock if present)
+media-autobuild build --stream
+
+# Strip, verify, and zip built binaries into a portable archive
+media-autobuild package
 ```
 
 Both `media-autobuild` and the short alias `mab` are installed as CLI entry points.

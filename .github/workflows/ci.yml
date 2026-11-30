@@ -27,3 +27,61 @@ jobs:
           media-autobuild recipes
           media-autobuild plan ffmpeg mpv
           media-autobuild build --dry-run ffmpeg
+          media-autobuild bootstrap --dry-run
+
+  msys2-live-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            make
+            git
+      - name: Install media-autobuild
+        shell: pwsh
+        run: python -m pip install -e .
+      - name: Run doctor against live MSYS2 UCRT64
+        shell: pwsh
+        run: |
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          Write-Host "Detected MSYS2 root: $msysRoot"
+          media-autobuild doctor --msys2-root "$msysRoot" --toolchain ucrt64
+      - name: Compile real recipes (ffnvcodec + opus) end-to-end
+        shell: pwsh
+        run: |
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          media-autobuild build ffnvcodec opus `
+            --msys2-root "$msysRoot" `
+            --toolchain ucrt64 `
+            --no-pacman `
+            --stream
+          if (-not (Test-Path "out\lib\pkgconfig\ffnvcodec.pc")) { throw "Missing ffnvcodec.pc" }
+          if (-not (Test-Path "out\lib\pkgconfig\opus.pc")) { throw "Missing opus.pc" }
+          if (-not (Test-Path "out\lib\libopus.a")) { throw "Missing libopus.a" }
+      - name: Verify incremental build state cache skips up-to-date recipes
+        shell: pwsh
+        run: |
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          $out = media-autobuild build ffnvcodec opus --msys2-root "$msysRoot" --toolchain ucrt64 --no-pacman | Out-String
+          Write-Host $out
+          if ($out -notmatch "skipped") { throw "Expected incremental build to skip up-to-date recipes" }

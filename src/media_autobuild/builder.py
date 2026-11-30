@@ -18,10 +18,43 @@ from media_autobuild.models import (
     LicenseTier,
     Recipe,
 )
-from media_autobuild.msys2 import Msys2Env, win_to_msys_path
+from media_autobuild.msys2 import Msys2Env, Msys2Error, read_log_tail, win_to_msys_path
 from media_autobuild.state import BuildState
 
 ProgressCallback = Callable[[str], None]
+
+
+def apply_pc_fixups(prefix_dir: Path, pc_fixups: dict[str, tuple[str, ...]]) -> list[Path]:
+    """Idempotently append missing static link flags to Libs.private in installed .pc files."""
+    if not pc_fixups:
+        return []
+    modified: list[Path] = []
+    search_dirs = [prefix_dir / "lib" / "pkgconfig", prefix_dir / "share" / "pkgconfig"]
+    for pc_name, extra_flags in pc_fixups.items():
+        if not extra_flags:
+            continue
+        pc_path = next((d / pc_name for d in search_dirs if (d / pc_name).is_file()), None)
+        if pc_path is None:
+            continue
+        lines = pc_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        updated = False
+        found_private = False
+        for idx, line in enumerate(lines):
+            if line.startswith("Libs.private:"):
+                found_private = True
+                existing = line.split(":", 1)[1].split()
+                missing = [f for f in extra_flags if f not in existing]
+                if missing:
+                    lines[idx] = line.rstrip() + " " + " ".join(missing)
+                    updated = True
+                break
+        if not found_private:
+            lines.append("Libs.private: " + " ".join(extra_flags))
+            updated = True
+        if updated:
+            pc_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            modified.append(pc_path)
+    return modified
 
 
 class BuildEngine:
@@ -33,6 +66,7 @@ class BuildEngine:
         *,
         base_dir: Path | None = None,
         on_event: ProgressCallback | None = None,
+        locked_revs: dict[str, str] | None = None,
     ) -> None:
         self.config = config
         self.base_dir = base_dir or Path.cwd()
@@ -42,7 +76,11 @@ class BuildEngine:
         self.sources_dir = self.work_dir / "src"
         self.builds_dir = self.work_dir / "build"
         self.msys2 = Msys2Env.discover(config.msys2_root, toolchain=config.toolchain)
-        self.fetcher = SourceFetcher(self.sources_dir, update_sources=config.update_sources)
+        self.fetcher = SourceFetcher(
+            self.sources_dir,
+            update_sources=config.update_sources,
+            locked_revs=locked_revs,
+        )
         self.state = BuildState(self.work_dir / ".mab-state.json")
         self._emit = on_event or (lambda _msg: None)
 
@@ -185,6 +223,7 @@ class BuildEngine:
         force: bool = False,
         dry_run: bool = False,
         only: str | None = None,
+        stream: bool = False,
     ) -> BuildSummary:
         """Execute all waves in a BuildPlan."""
         started = time.monotonic()
@@ -206,12 +245,19 @@ class BuildEngine:
 
         waves = [[only]] if only else plan.waves
         for wave_idx, wave in enumerate(waves, start=1):
+            wave_t0 = time.monotonic()
             self._emit(f"[wave {wave_idx}/{len(waves)}] {', '.join(wave)}")
-            max_workers = 1 if dry_run else max(1, min(self.config.wave_parallelism, len(wave)))
+            max_workers = 1 if (dry_run or stream) else max(1, min(self.config.wave_parallelism, len(wave)))
 
             if max_workers == 1:
                 for name in wave:
-                    res = self._build_one(plan.recipes[name], plan.active_deps_for(name), force=force, dry_run=dry_run)
+                    res = self._build_one(
+                        plan.recipes[name],
+                        plan.active_deps_for(name),
+                        force=force,
+                        dry_run=dry_run,
+                        stream=stream,
+                    )
                     summary.results.append(res)
                     if res.status == BuildStatus.FAILED:
                         summary.total_duration_sec = time.monotonic() - started
@@ -225,6 +271,7 @@ class BuildEngine:
                             plan.active_deps_for(name),
                             force=force,
                             dry_run=dry_run,
+                            stream=False,
                         ): name
                         for name in wave
                     }
@@ -237,6 +284,7 @@ class BuildEngine:
                     if wave_failed:
                         summary.total_duration_sec = time.monotonic() - started
                         return summary
+            self._emit(f"[wave {wave_idx}/{len(waves)}] completed in {time.monotonic() - wave_t0:.1f}s")
 
         summary.total_duration_sec = time.monotonic() - started
         return summary
@@ -248,6 +296,7 @@ class BuildEngine:
         *,
         force: bool,
         dry_run: bool,
+        stream: bool = False,
     ) -> BuildStepResult:
         t0 = time.monotonic()
         log_path = self.log_dir / f"{recipe.name}.log"
@@ -296,7 +345,10 @@ class BuildEngine:
 
             self._emit(f"  [build] {recipe.name} ({recipe.build.system})...")
             for cmd in commands:
-                self.msys2.run_bash(cmd, env=env, log_file=log_path, dry_run=False)
+                self.msys2.run_bash(cmd, env=env, log_file=log_path, dry_run=False, stream=stream)
+
+            if self.config.static_libs and recipe.build.pc_fixups:
+                apply_pc_fixups(self.prefix_dir, recipe.build.pc_fixups)
 
             self.state.record_success(recipe.name, fingerprint, source_rev)
             elapsed = time.monotonic() - t0
@@ -311,6 +363,7 @@ class BuildEngine:
             )
         except Exception as exc:
             elapsed = time.monotonic() - t0
+            tail = exc.log_tail if isinstance(exc, Msys2Error) and exc.log_tail else read_log_tail(log_path)
             self._emit(f"  [FAIL] {recipe.name}: {exc}")
             return BuildStepResult(
                 recipe=recipe.name,
@@ -318,4 +371,5 @@ class BuildEngine:
                 duration_sec=elapsed,
                 log_path=log_path if log_path.exists() else None,
                 message=str(exc),
+                log_tail=tail,
             )

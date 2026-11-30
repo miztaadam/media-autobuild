@@ -28,3 +28,6 @@ cmake_flags = [
     "-DENABLE_ASSEMBLY=ON",
     "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
 ]
+
+[build.pc_fixups]
+"x265.pc" = ["-lstdc++", "-lpthread"]

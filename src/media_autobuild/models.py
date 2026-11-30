@@ -100,6 +100,8 @@ class BuildSpec:
     # Extra flags injected when license tier is gpl or nonfree (used by ffmpeg/mpv).
     gpl_flags: tuple[str, ...] = ()
     nonfree_flags: tuple[str, ...] = ()
+    # Static pkg-config Libs.private fixups: {"foo.pc": ("-lstdc++", "-lws2_32")}
+    pc_fixups: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -142,6 +144,7 @@ class BuildStepResult:
     log_path: Path | None = None
     message: str = ""
     commands: list[str] = field(default_factory=list)
+    log_tail: str = ""
 
 
 @dataclass

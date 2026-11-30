@@ -20,9 +20,16 @@ class FetchError(RuntimeError):
 class SourceFetcher:
     """Downloads, updates, and fingerprints recipe source trees."""
 
-    def __init__(self, sources_dir: Path, *, update_sources: bool = True) -> None:
+    def __init__(
+        self,
+        sources_dir: Path,
+        *,
+        update_sources: bool = True,
+        locked_revs: dict[str, str] | None = None,
+    ) -> None:
         self.sources_dir = sources_dir
         self.update_sources = update_sources
+        self.locked_revs = dict(locked_revs or {})
 
     def source_root(self, recipe: Recipe) -> Path:
         return self.sources_dir / recipe.name
@@ -34,19 +41,20 @@ class SourceFetcher:
     def fetch(self, recipe: Recipe, *, dry_run: bool = False) -> tuple[Path, str]:
         """Ensure recipe source exists locally and return (effective_src_dir, revision_hash)."""
         dest = self.source_root(recipe)
+        pinned = self.locked_revs.get(recipe.name)
         if dry_run:
-            return self.effective_source_dir(recipe), f"dry-run:{recipe.source.ref}"
+            return self.effective_source_dir(recipe), f"dry-run:{pinned or recipe.source.ref}"
 
         self.sources_dir.mkdir(parents=True, exist_ok=True)
         if recipe.source.type == "git":
-            rev = self._fetch_git(recipe, dest)
+            rev = self._fetch_git(recipe, dest, pinned_commit=pinned)
         elif recipe.source.type == "tarball":
             rev = self._fetch_tarball(recipe, dest)
         else:
             raise FetchError(f"Unsupported source type: {recipe.source.type}")
         return self.effective_source_dir(recipe), rev
 
-    def _fetch_git(self, recipe: Recipe, dest: Path) -> str:
+    def _fetch_git(self, recipe: Recipe, dest: Path, *, pinned_commit: str | None = None) -> str:
         git = shutil.which("git")
         if not git:
             raise FetchError("git executable not found on PATH")
@@ -56,14 +64,22 @@ class SourceFetcher:
             if dest.exists():
                 shutil.rmtree(dest)
             cmd = [git, "clone"]
-            if spec.shallow and spec.ref == "HEAD":
-                cmd.extend(["--depth", "1"])
-            elif spec.shallow and spec.ref != "HEAD":
-                cmd.extend(["--depth", "1", "--branch", spec.ref])
+            if not pinned_commit:
+                if spec.shallow and spec.ref == "HEAD":
+                    cmd.extend(["--depth", "1"])
+                elif spec.shallow and spec.ref != "HEAD":
+                    cmd.extend(["--depth", "1", "--branch", spec.ref])
             if spec.submodules:
                 cmd.append("--recurse-submodules")
             cmd.extend([spec.url, str(dest)])
             self._run(cmd, recipe.name)
+            if pinned_commit:
+                self._run([git, "-C", str(dest), "checkout", pinned_commit], recipe.name)
+        elif pinned_commit:
+            cur = self._run([git, "-C", str(dest), "rev-parse", "HEAD"], recipe.name).stdout.strip()
+            if cur != pinned_commit:
+                self._run([git, "-C", str(dest), "fetch", "--all", "--tags"], recipe.name)
+                self._run([git, "-C", str(dest), "checkout", pinned_commit], recipe.name)
         elif self.update_sources:
             self._run([git, "-C", str(dest), "fetch", "--all", "--tags", "--prune"], recipe.name)
             if spec.ref and spec.ref != "HEAD":

@@ -26,3 +26,6 @@ meson_flags = [
     "-Dbuilt_in_models=true",
     "-Denable_float=true",
 ]
+
+[build.pc_fixups]
+"libvmaf.pc" = ["-lstdc++"]

@@ -28,3 +28,6 @@ cmake_flags = [
     "-DUSE_ENCLIB=openssl",
     "-DENABLE_STDCXX_SYNC=ON",
 ]
+
+[build.pc_fixups]
+"srt.pc" = ["-lstdc++", "-lws2_32", "-lcrypt32", "-lbcrypt"]

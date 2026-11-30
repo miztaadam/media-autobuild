@@ -40,3 +40,6 @@ meson_flags = [
     "-Dbench=false",
     "-Dfuzz=false",
 ]
+
+[build.pc_fixups]
+"libplacebo.pc" = ["-lstdc++", "-lshlwapi", "-lversion"]

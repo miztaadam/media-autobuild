@@ -2,16 +2,32 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
 import shutil
 import subprocess
+import sys
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 from media_autobuild.models import Toolchain
+
+MSYS2_RELEASES_API = "https://api.github.com/repos/msys2/msys2-installer/releases/latest"
+
+
+def read_log_tail(log_file: Path, max_lines: int = 40) -> str:
+    """Return the last `max_lines` lines of a log file, or empty string if unreadable."""
+    if not log_file.is_file():
+        return ""
+    try:
+        lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(lines[-max_lines:])
+    except OSError:
+        return ""
 
 _WIN_DRIVE_RE = re.compile(r"^([A-Za-z]):[\\/](.*)$")
 _POSIX_DRIVE_RE = re.compile(r"^/([A-Za-z])(?:/(.*))?$")
@@ -49,6 +65,10 @@ class DoctorCheck:
 
 class Msys2Error(RuntimeError):
     """Raised when MSYS2 is missing or a bash/pacman invocation fails."""
+
+    def __init__(self, message: str, *, log_tail: str = "") -> None:
+        self.log_tail = log_tail
+        super().__init__(message)
 
 
 class Msys2Env:
@@ -141,15 +161,16 @@ class Msys2Env:
         env: Mapping[str, str] | None = None,
         log_file: Path | None = None,
         dry_run: bool = False,
+        stream: bool = False,
     ) -> subprocess.CompletedProcess[str]:
-        """Run a command inside MSYS2 bash -lc, optionally streaming output to log_file."""
+        """Run a command inside MSYS2 bash -lc, optionally streaming output and logging."""
         argv = self.format_bash_command(command)
         if dry_run:
             return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
         if not self.is_installed():
             raise Msys2Error(
-                f"MSYS2 not found at '{self.root}'. Install MSYS2 from https://www.msys2.org/ "
-                f"or set [paths].msys2_root in media-autobuild.toml."
+                f"MSYS2 not found at '{self.root}'. Run `media-autobuild bootstrap` or install MSYS2 "
+                f"from https://www.msys2.org/ and set [paths].msys2_root in media-autobuild.toml."
             )
 
         run_env = dict(os.environ)
@@ -161,17 +182,37 @@ class Msys2Env:
             with log_file.open("a", encoding="utf-8", errors="replace") as fh:
                 fh.write(f"\n$ {command}\n")
                 fh.flush()
-                proc = subprocess.run(
-                    argv,
-                    cwd=str(cwd) if cwd else None,
-                    env=run_env,
-                    stdout=fh,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                )
+                if stream:
+                    proc_p = subprocess.Popen(
+                        argv,
+                        cwd=str(cwd) if cwd else None,
+                        env=run_env,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                    )
+                    assert proc_p.stdout is not None
+                    for line in proc_p.stdout:
+                        fh.write(line)
+                        sys.stdout.write(line)
+                    returncode = proc_p.wait()
+                    proc = subprocess.CompletedProcess(argv, returncode, stdout="", stderr="")
+                else:
+                    proc = subprocess.run(
+                        argv,
+                        cwd=str(cwd) if cwd else None,
+                        env=run_env,
+                        stdout=fh,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                    )
             if proc.returncode != 0:
+                tail = read_log_tail(log_file, max_lines=40)
                 raise Msys2Error(
-                    f"Command failed (exit {proc.returncode}): {command}\nSee log: {log_file}"
+                    f"Command failed (exit {proc.returncode}): {command}\nSee log: {log_file}",
+                    log_tail=tail,
                 )
             return proc
 
@@ -183,10 +224,80 @@ class Msys2Env:
             text=True,
         )
         if proc.returncode != 0:
+            combined = (proc.stderr or proc.stdout or "").strip()
+            tail = "\n".join(combined.splitlines()[-40:])
             raise Msys2Error(
-                f"Command failed (exit {proc.returncode}): {command}\n{proc.stderr or proc.stdout}"
+                f"Command failed (exit {proc.returncode}): {command}",
+                log_tail=tail,
             )
         return proc
+
+    @classmethod
+    def latest_sfx_url(cls) -> str:
+        """Query GitHub API for the latest official MSYS2 self-extracting x86_64 archive."""
+        req = urllib.request.Request(
+            MSYS2_RELEASES_API,
+            headers={"User-Agent": "media-autobuild", "Accept": "application/vnd.github+json"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        for asset in payload.get("assets", []):
+            name = str(asset.get("name", ""))
+            if name.startswith("msys2-base-x86_64-") and name.endswith(".sfx.exe"):
+                return str(asset["browser_download_url"])
+        raise Msys2Error("Could not find msys2-base-x86_64-*.sfx.exe in latest MSYS2 release")
+
+    def bootstrap(
+        self,
+        *,
+        archive_url: str | None = None,
+        dry_run: bool = False,
+        on_event: Callable[[str], None] | None = None,
+    ) -> list[str]:
+        """Download, extract, and initialize a fresh MSYS2 installation at `self.root`."""
+        emit = on_event or (lambda _m: None)
+        steps: list[str] = []
+
+        if self.is_installed() and not dry_run:
+            emit(f"MSYS2 already installed at {self.root}; syncing base toolchain...")
+        else:
+            url = archive_url or ("https://github.com/msys2/msys2-installer/releases/latest (auto)" if dry_run else self.latest_sfx_url())
+            parent = self.root.parent
+            sfx_path = parent / "msys2-base-x86_64.sfx.exe"
+            steps.append(f"Download {url} -> {sfx_path}")
+            steps.append(f'"{sfx_path}" -y -o"{parent}"')
+            emit(f"[bootstrap] Download MSYS2 base SFX -> {sfx_path}")
+            if not dry_run:
+                parent.mkdir(parents=True, exist_ok=True)
+                urllib.request.urlretrieve(url, sfx_path)
+                emit(f"[bootstrap] Extracting MSYS2 into {parent}...")
+                proc = subprocess.run([str(sfx_path), "-y", f"-o{parent}"], capture_output=True, text=True)
+                if proc.returncode != 0:
+                    raise Msys2Error(f"MSYS2 SFX extraction failed: {proc.stderr or proc.stdout}")
+                extracted = parent / "msys64"
+                if extracted != self.root and extracted.is_dir() and not self.root.exists():
+                    extracted.rename(self.root)
+                sfx_path.unlink(missing_ok=True)
+
+        init_cmds = [
+            "echo 'MSYS2 initialized'",
+            "pacman -Syu --noconfirm",
+            (
+                f"pacman -Sy --needed --noconfirm "
+                f"{self.toolchain.mingw_prefix}-toolchain "
+                f"{self.toolchain.mingw_prefix}-cmake "
+                f"{self.toolchain.mingw_prefix}-meson "
+                f"{self.toolchain.mingw_prefix}-ninja "
+                f"{self.toolchain.mingw_prefix}-pkgconf "
+                f"{self.toolchain.mingw_prefix}-nasm "
+                f"git make autoconf automake libtool patch"
+            ),
+        ]
+        for cmd in init_cmds:
+            steps.append(cmd)
+            emit(f"[bootstrap] {cmd}")
+            self.run_bash(cmd, dry_run=dry_run)
+        return steps
 
     def install_pacman_packages(
         self,

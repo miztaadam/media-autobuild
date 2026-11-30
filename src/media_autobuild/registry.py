@@ -72,6 +72,15 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
             return tuple(str(x) for x in val)
         return ()
 
+    pc_fixups_raw = build_raw.get("pc_fixups", {})
+    pc_fixups: dict[str, tuple[str, ...]] = {}
+    if isinstance(pc_fixups_raw, dict):
+        for pc_name, flags in pc_fixups_raw.items():
+            if isinstance(flags, list):
+                pc_fixups[str(pc_name)] = tuple(str(f) for f in flags)
+            elif isinstance(flags, str):
+                pc_fixups[str(pc_name)] = (flags,)
+
     build = BuildSpec(
         system=build_system,  # type: ignore[arg-type]
         configure_flags=_tup(build_raw.get("configure_flags")),
@@ -87,6 +96,7 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
         dep_flags=dep_flags,
         gpl_flags=_tup(build_raw.get("gpl_flags")),
         nonfree_flags=_tup(build_raw.get("nonfree_flags")),
+        pc_fixups=pc_fixups,
     )
 
     deps_table = data.get("dependencies", {})
