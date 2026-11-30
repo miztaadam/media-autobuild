@@ -38,10 +38,17 @@ meson_flags = [
     "-Dhtml-build=disabled",
     "-Dpdf-build=disabled",
 ]
-# Static builds leave the Vulkan backend out: it needs the Vulkan loader DLL at start-up, and the
-# static libplacebo is built without loader linkage (Direct3D 11 stays the default GPU backend).
+# Static builds leave out what cannot be part of a self-contained mpv.exe:
+#  * vulkan: needs the Vulkan loader DLL at start-up, and the static libplacebo is built without
+#    loader linkage (Direct3D 11 stays the default GPU backend);
+#  * vapoursynth: links the Python and VapourSynth DLLs (the MSYS2 package is installed for
+#    FFmpeg's VapourSynth demuxer headers, so Meson would auto-detect it);
+#  * libavdevice: it drags FFmpeg's capture/output device libraries into mpv, and the static
+#    OpenAL among them defines the same KSDATAFORMAT_SUBTYPE_* GUIDs as mpv's WASAPI output.
 static_flags = [
     "-Dvulkan=disabled",
+    "-Dvapoursynth=disabled",
+    "-Dlibavdevice=disabled",
     '"-Dc_link_args={meson_static_link_args}"',
     '"-Dcpp_link_args={meson_static_link_args}"',
 ]
