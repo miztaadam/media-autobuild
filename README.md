@@ -102,8 +102,9 @@ media-autobuild package --profile ffmpeg-full --strict
 - Hardware acceleration is compiled in but loaded at run time (NVENC/NVDEC/CUVID, AMF, QSV via libvpl, D3D11VA,
   D3D12VA, DXVA2, VA-API, Vulkan, OpenCL): the binary starts on machines without the matching driver.
 - In static builds libplacebo is built without Vulkan loader linkage (FFmpeg passes it the loader it opened at
-  run time) and mpv's Vulkan backend is left out, because both would otherwise require `vulkan-1.dll` at
-  start-up. mpv keeps Direct3D 11 and OpenGL.
+  run time), so nothing needs `vulkan-1.dll` at start-up. For the same reason a static mpv is built without its
+  Vulkan backend, and also without the VapourSynth bridge (needs the Python DLL) and libavdevice inputs; it
+  keeps Direct3D 11 and OpenGL.
 
 FFmpeg features that are deliberately not enabled:
 

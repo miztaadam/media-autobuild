@@ -21,6 +21,7 @@ from media_autobuild.models import (
     SourceSpec,
     Toolchain,
 )
+from media_autobuild.msys2 import win_to_msys_path
 from media_autobuild.packager import (
     audit_ffmpeg_features,
     find_driver_runtime_dlls,
@@ -230,7 +231,8 @@ def test_static_build_keeps_the_vulkan_loader_out(tmp_path: Path) -> None:
     assert "-Dvk-proc-addr=disabled" in placebo_static
     # Static override .pc files: Meson asks for "shaderc_combined" when linking statically, and
     # MSYS2's own copy of it lacks glslang / SPIRV-Tools.
-    assert '> "' + str(static.prefix_dir).replace("\\", "/") + '/lib/pkgconfig/shaderc_combined.pc"' in placebo_static
+    prefix = win_to_msys_path(static.prefix_dir)
+    assert f'> "{prefix}/lib/pkgconfig/shaderc_combined.pc"' in placebo_static
     assert "-lshaderc_combined -lglslang -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++" in placebo_static
     assert "lib/pkgconfig/spirv-cross-c-shared.pc" in placebo_static
     # spirv-cross-c must precede the archives it depends on (GNU ld resolves left to right).
