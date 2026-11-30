@@ -136,7 +136,19 @@ def test_apply_pc_replacements_idempotent(tmp_path: Path) -> None:
     x265_text = x265_pc.read_text(encoding="utf-8")
     assert "-lgcc_s" not in x265_text
     assert "-lgcc" in x265_text
-    assert apply_pc_replacements(tmp_path, x265_repl) == []
+    # Verify global sanitize_static_pc_files strips -lgcc_s from any installed .pc (e.g. srt.pc)
+    from media_autobuild.builder import sanitize_static_pc_files
+
+    srt_pc = pc_dir / "srt.pc"
+    srt_pc.write_text(
+        "Name: srt\nLibs.private: -lstdc++ -lmingw32 -lgcc_s -lgcc -lkernel32\n",
+        encoding="utf-8",
+    )
+    assert sanitize_static_pc_files(tmp_path) == [srt_pc]
+    srt_text = srt_pc.read_text(encoding="utf-8")
+    assert "-lgcc_s" not in srt_text
+    assert "-lgcc" in srt_text
+    assert sanitize_static_pc_files(tmp_path) == []
 
 
 def test_static_and_shared_linker_flags_for_ffmpeg_and_mpv(tmp_path: Path) -> None:
