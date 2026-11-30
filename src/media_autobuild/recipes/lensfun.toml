@@ -1,0 +1,44 @@
+[recipe]
+name = "lensfun"
+version = "git"
+description = "Lens distortion, vignetting and chromatic aberration correction library"
+category = "filter"
+license = "LGPL-3.0-only"
+homepage = "https://lensfun.github.io/"
+produces = ["lib/liblensfun.a", "lib/pkgconfig/lensfun.pc", "include/lensfun/lensfun.h"]
+
+[source]
+type = "git"
+url = "https://github.com/lensfun/lensfun.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-glib2",
+    "{mingw_prefix}-pcre2",
+    "{mingw_prefix}-gettext-runtime",
+    "{mingw_prefix}-libiconv",
+]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_STATIC={cmake_static}",
+    "-DBUILD_TESTS=OFF",
+    "-DBUILD_LENSTOOL=OFF",
+    "-DBUILD_DOC=OFF",
+    "-DINSTALL_HELPER_SCRIPTS=OFF",
+    "-DINSTALL_PYTHON_MODULE=OFF",
+    "-DCMAKE_INSTALL_DATAROOTDIR=share",
+]
+static_flags = [
+    "-DCMAKE_CXX_FLAGS=-DGLIB_STATIC_COMPILATION",
+]
+
+[build.pc_fixups]
+"lensfun.pc" = ["-lstdc++"]
+
+[build.pc_replacements."lensfun.pc"]
+"glib-2.0" = "glib-2.0 iconv"

@@ -1,0 +1,39 @@
+[recipe]
+name = "leptonica"
+version = "git"
+description = "Leptonica image processing library (zlib/PNG only; image container used by Tesseract)"
+category = "filter"
+license = "BSD-2-Clause"
+homepage = "http://www.leptonica.org/"
+produces = ["lib/libleptonica.a", "lib/pkgconfig/lept.pc", "include/leptonica/allheaders.h"]
+
+[source]
+type = "git"
+url = "https://github.com/DanBloomberg/leptonica.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-libpng",
+]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_PROG=OFF",
+    "-DSW_BUILD=OFF",
+    "-DENABLE_ZLIB=ON",
+    "-DENABLE_PNG=ON",
+    "-DENABLE_GIF=OFF",
+    "-DENABLE_JPEG=OFF",
+    "-DENABLE_TIFF=OFF",
+    "-DENABLE_WEBP=OFF",
+    "-DENABLE_OPENJPEG=OFF",
+]
+post_install = [
+    'if [ ! -f "{build}/lept.pc" ]; then cp -f "{build}/lept_Release.pc" "{prefix}/lib/pkgconfig/lept.pc"; fi',
+    'if [ ! -f "{build}/src/libleptonica.a" ]; then cp -f "{build}"/src/libleptonica-*.dll "{prefix}/lib/libleptonica.a"; fi',
+]

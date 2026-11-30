@@ -1,0 +1,25 @@
+[recipe]
+name = "avisynth"
+version = "git"
+description = "AviSynth+ C API headers (AviSynth.dll itself is loaded at runtime)"
+category = "input"
+license = "GPL-2.0-or-later"
+homepage = "https://avs-plus.net/"
+produces = ["include/avisynth/avisynth_c.h", "include/avisynth/avs/version.h"]
+
+[source]
+type = "git"
+url = "https://github.com/AviSynth/AviSynthPlus.git"
+ref = "HEAD"
+shallow = false
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DHEADERS_ONLY=ON",
+]

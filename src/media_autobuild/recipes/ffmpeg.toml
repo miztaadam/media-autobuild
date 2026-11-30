@@ -56,6 +56,14 @@ optional = [
     "ilbc",
     "flite",
     "whisper",
+    "sdl2",
+    "opencl",
+    "avisynth",
+    "lensfun",
+    "astcenc",
+    "tesseract",
+    "pocketsphinx",
+    "opencolorio",
     "gmp",
     "lcms2",
     "snappy",
@@ -192,6 +200,14 @@ codec2 = ["--enable-libcodec2"]
 ilbc = ["--enable-libilbc"]
 flite = ["--enable-libflite"]
 whisper = ["--enable-whisper"]
+sdl2 = ["--enable-sdl2"]
+opencl = ["--enable-opencl"]
+avisynth = ["--enable-avisynth"]
+lensfun = ["--enable-liblensfun"]
+astcenc = ["--enable-libastcenc"]
+tesseract = ["--enable-libtesseract"]
+pocketsphinx = ["--enable-pocketsphinx"]
+opencolorio = ["--enable-libopencolorio"]
 
 # --- static libraries provided by MSYS2 packages ---
 gmp = ["--enable-gmp"]

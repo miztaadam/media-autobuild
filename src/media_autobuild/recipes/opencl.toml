@@ -1,0 +1,33 @@
+[recipe]
+name = "opencl"
+version = "git"
+description = "Khronos OpenCL ICD loader built as a static library"
+category = "hwaccel"
+license = "Apache-2.0"
+homepage = "https://github.com/KhronosGroup/OpenCL-ICD-Loader"
+produces = ["lib/libOpenCL.a", "lib/pkgconfig/OpenCL.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/KhronosGroup/OpenCL-ICD-Loader.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-opencl-headers"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DOPENCL_ICD_LOADER_BUILD_SHARED_LIBS={cmake_shared}",
+    "-DOPENCL_ICD_LOADER_BUILD_TESTING=OFF",
+    "-DBUILD_TESTING=OFF",
+    "-DENABLE_OPENCL_LAYERINFO=OFF",
+]
+post_install = [
+    'if [ -f "{build}/OpenCL.a" ]; then cp -f "{build}/OpenCL.a" "{prefix}/lib/libOpenCL.a"; fi',
+]
+
+[build.pc_fixups]
+"OpenCL.pc" = ["-lcfgmgr32", "-lruntimeobject", "-lole32"]
