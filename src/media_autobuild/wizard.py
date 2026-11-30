@@ -8,6 +8,7 @@ from typing import Callable, Sequence
 from media_autobuild.config import DEFAULT_CONFIG_FILENAME, PROFILES, BuildConfig
 from media_autobuild.dag import DependencyGraph
 from media_autobuild.models import LicenseTier, Toolchain
+from media_autobuild.msys2 import Msys2Env
 from media_autobuild.registry import RecipeRegistry
 from media_autobuild.ui import Style, format_table
 
@@ -183,11 +184,15 @@ def run_wizard(
     # 5. Paths & build settings
     print_fn("")
     print_fn(st.bold("Step 5/5: Workspace & Build Options"))
+    detected_msys2 = Msys2Env.discover(config.msys2_root, toolchain=config.toolchain)
+    msys2_default = str(detected_msys2.root)
+    if detected_msys2.is_installed():
+        print_fn(st.green(f"  Auto-detected MSYS2 at {msys2_default}"))
     config.msys2_root = Path(
-        _prompt_text("MSYS2 root directory", config.msys2_root.as_posix(), input_fn=input_fn)
+        _prompt_text("MSYS2 root directory", msys2_default, input_fn=input_fn)
     )
     config.prefix_dir = Path(
-        _prompt_text("Install output directory", config.prefix_dir.as_posix(), input_fn=input_fn)
+        _prompt_text("Install output directory", str(config.prefix_dir), input_fn=input_fn)
     )
     jobs_raw = _prompt_text("Parallel compile jobs (-j)", str(config.jobs), input_fn=input_fn)
     if jobs_raw.isdigit() and int(jobs_raw) >= 1:

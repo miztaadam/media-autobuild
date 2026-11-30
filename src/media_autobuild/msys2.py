@@ -76,8 +76,9 @@ class Msys2Env:
 
     CANDIDATE_ROOTS = (
         Path("C:/msys64"),
-        Path("D:/msys64"),
         Path("C:/tools/msys64"),
+        Path("D:/msys64"),
+        Path("C:/msys2"),
     )
 
     def __init__(self, root: Path, toolchain: Toolchain = Toolchain.UCRT64) -> None:
@@ -93,6 +94,13 @@ class Msys2Env:
         env_root = os.environ.get("MSYS2_ROOT")
         if env_root:
             candidates.append(Path(env_root))
+        user_profile = os.environ.get("USERPROFILE")
+        if user_profile:
+            candidates.append(Path(user_profile) / "scoop" / "apps" / "msys2" / "current")
+        pacman_bin = shutil.which("pacman")
+        if pacman_bin:
+            # e.g. C:\tools\msys64\usr\bin\pacman.exe -> C:\tools\msys64
+            candidates.append(Path(pacman_bin).resolve().parent.parent.parent)
         candidates.extend(cls.CANDIDATE_ROOTS)
 
         for cand in candidates:
