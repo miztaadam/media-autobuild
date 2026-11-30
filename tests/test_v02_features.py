@@ -172,8 +172,8 @@ def test_static_and_shared_linker_flags_for_ffmpeg_and_mpv(tmp_path: Path) -> No
 
     mpv_cmds = "\n".join(engine.render_commands(reg.get("mpv"), tmp_path / "src", tmp_path / "bld", []))
     assert "-Dprefer_static=true" in mpv_cmds
-    assert "-Dc_link_args=-static,-static-libgcc,-static-libstdc++" in mpv_cmds
-    assert "-Dcpp_link_args=-static,-static-libgcc,-static-libstdc++" in mpv_cmds
+    assert "\"-Dc_link_args=['-static','-static-libgcc','-static-libstdc++']\"" in mpv_cmds
+    assert "\"-Dcpp_link_args=['-static','-static-libgcc','-static-libstdc++']\"" in mpv_cmds
 
     # Static CLANG64 build uses -static without -static-libstdc++
     cfg_clang = BuildConfig.from_profile("minimal")

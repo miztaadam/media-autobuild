@@ -42,8 +42,8 @@ meson_flags = [
 # static libplacebo is built without loader linkage (Direct3D 11 stays the default GPU backend).
 static_flags = [
     "-Dvulkan=disabled",
-    "-Dc_link_args={meson_static_link_args}",
-    "-Dcpp_link_args={meson_static_link_args}",
+    '"-Dc_link_args={meson_static_link_args}"',
+    '"-Dcpp_link_args={meson_static_link_args}"',
 ]
 shared_flags = ["-Dvulkan=enabled"]
 gpl_flags = ["-Dgpl=true"]
