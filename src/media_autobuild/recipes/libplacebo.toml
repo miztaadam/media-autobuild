@@ -31,7 +31,7 @@ pacman = [
 [build]
 system = "meson"
 pre_configure = [
-    'if [ "{lib_type}" = "static" ]; then mkdir -p "{prefix}/lib/pkgconfig"; [ -f "/{toolchain}/lib/libvulkan-1.dll.a" ] && cp -f "/{toolchain}/lib/libvulkan-1.dll.a" "{prefix}/lib/libvulkan-1.a"; [ -f "/{toolchain}/lib/pkgconfig/spirv-cross-c.pc" ] && cp -f "/{toolchain}/lib/pkgconfig/spirv-cross-c.pc" "{prefix}/lib/pkgconfig/spirv-cross-c-shared.pc"; fi',
+    'if [ "{lib_type}" = "static" ]; then mkdir -p "{prefix}/lib/pkgconfig"; [ -f "/{toolchain}/lib/libvulkan-1.dll.a" ] && cp -f "/{toolchain}/lib/libvulkan-1.dll.a" "{prefix}/lib/libvulkan-1.a"; ver=$(pkg-config --modversion spirv-cross-c 2>/dev/null || echo 0.68.0); printf "Name: spirv-cross-c-shared\nDescription: Static spirv-cross-c shim\nVersion: %s\nRequires: spirv-cross-c\n" "$ver" > "{prefix}/lib/pkgconfig/spirv-cross-c-shared.pc"; fi',
 ]
 meson_flags = [
     "-Dvulkan=enabled",
