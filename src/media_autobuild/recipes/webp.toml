@@ -1,0 +1,32 @@
+[recipe]
+name = "webp"
+version = "git"
+description = "WebP image encoder and decoder library (libwebp)"
+category = "image-codec"
+license = "BSD-3-Clause"
+homepage = "https://developers.google.com/speed/webp"
+produces = ["lib/libwebp.a", "lib/pkgconfig/libwebp.pc"]
+
+[source]
+type = "git"
+url = "https://chromium.googlesource.com/webm/libwebp"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DWEBP_BUILD_ANIM_UTILS=OFF",
+    "-DWEBP_BUILD_CWEBP=OFF",
+    "-DWEBP_BUILD_DWEBP=OFF",
+    "-DWEBP_BUILD_GIF2WEBP=OFF",
+    "-DWEBP_BUILD_IMG2WEBP=OFF",
+    "-DWEBP_BUILD_VWEBP=OFF",
+    "-DWEBP_BUILD_WEBPINFO=OFF",
+    "-DWEBP_BUILD_WEBPMUX=OFF",
+    "-DWEBP_BUILD_EXTRAS=OFF",
+]

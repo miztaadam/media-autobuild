@@ -1,0 +1,32 @@
+[recipe]
+name = "harfbuzz"
+version = "git"
+description = "OpenType text shaping engine"
+category = "subtitles"
+license = "MIT"
+homepage = "https://harfbuzz.github.io/"
+produces = ["lib/libharfbuzz.a", "lib/pkgconfig/harfbuzz.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/harfbuzz/harfbuzz.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["freetype"]
+optional = []
+pacman = []
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Dfreetype=enabled",
+    "-Dglib=disabled",
+    "-Dgobject=disabled",
+    "-Dcairo=disabled",
+    "-Dicu=disabled",
+    "-Dgraphite=disabled",
+    "-Dtests=disabled",
+    "-Ddocs=disabled",
+    "-Dutilities=disabled",
+]

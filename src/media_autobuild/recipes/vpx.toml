@@ -1,0 +1,37 @@
+[recipe]
+name = "vpx"
+version = "git"
+description = "WebM VP8 and VP9 video codec SDK (libvpx)"
+category = "video-codec"
+license = "BSD-3-Clause"
+homepage = "https://www.webmproject.org/code/"
+produces = ["lib/libvpx.a", "lib/pkgconfig/vpx.pc"]
+
+[source]
+type = "git"
+url = "https://chromium.googlesource.com/webm/libvpx"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm", "diffutils"]
+
+[build]
+system = "autotools"
+configure_flags = [
+    "--target=x86_64-win64-gcc",
+    "--enable-static",
+    "--disable-shared",
+    "--disable-examples",
+    "--disable-tools",
+    "--disable-docs",
+    "--disable-unit-tests",
+    "--enable-vp8",
+    "--enable-vp9",
+    "--enable-vp9-highbitdepth",
+    "--enable-vp9-postproc",
+    "--enable-postproc",
+    "--enable-multithread",
+    "--enable-runtime-cpu-detect",
+]

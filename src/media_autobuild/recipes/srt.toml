@@ -1,0 +1,30 @@
+[recipe]
+name = "srt"
+version = "git"
+description = "Secure Reliable Transport (SRT) low-latency streaming protocol library"
+category = "network"
+license = "MPL-2.0"
+homepage = "https://github.com/Haivision/srt"
+produces = ["lib/libsrt.a", "lib/pkgconfig/srt.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/Haivision/srt.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-openssl"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DENABLE_SHARED={cmake_shared}",
+    "-DENABLE_STATIC={cmake_static}",
+    "-DENABLE_APPS=OFF",
+    "-DENABLE_TESTING=OFF",
+    "-DENABLE_ENCRYPTION=ON",
+    "-DUSE_ENCLIB=openssl",
+    "-DENABLE_STDCXX_SYNC=ON",
+]

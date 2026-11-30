@@ -1,0 +1,34 @@
+[recipe]
+name = "freetype"
+version = "git"
+description = "Font rasterization engine (built without harfbuzz to keep DAG acyclic)"
+category = "subtitles"
+license = "FTL"
+homepage = "https://freetype.org/"
+produces = ["lib/libfreetype.a", "lib/pkgconfig/freetype2.pc"]
+
+[source]
+type = "git"
+url = "https://gitlab.freedesktop.org/freetype/freetype.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-libpng",
+    "{mingw_prefix}-brotli",
+    "{mingw_prefix}-bzip2",
+]
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Dharfbuzz=disabled",
+    "-Dbrotli=enabled",
+    "-Dbzip2=enabled",
+    "-Dpng=enabled",
+    "-Dzlib=system",
+    "-Dtests=disabled",
+]

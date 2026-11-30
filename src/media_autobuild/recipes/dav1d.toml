@@ -1,0 +1,27 @@
+[recipe]
+name = "dav1d"
+version = "git"
+description = "Fast, cross-platform AV1 video decoder by VideoLAN"
+category = "video-codec"
+license = "BSD-2-Clause"
+homepage = "https://code.videolan.org/videolan/dav1d"
+produces = ["lib/libdav1d.a", "lib/pkgconfig/dav1d.pc"]
+
+[source]
+type = "git"
+url = "https://code.videolan.org/videolan/dav1d.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm"]
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Denable_tools=false",
+    "-Denable_tests=false",
+    "-Denable_examples=false",
+    "-Denable_docs=false",
+]

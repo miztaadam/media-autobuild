@@ -1,0 +1,30 @@
+[recipe]
+name = "zimg"
+version = "git"
+description = "Scaling, colorspace conversion, and dithering library (z.lib)"
+category = "filter"
+license = "WTFPL"
+homepage = "https://github.com/sekrit-twc/zimg"
+produces = ["lib/libzimg.a", "lib/pkgconfig/zimg.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/sekrit-twc/zimg.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["autoconf", "automake", "libtool"]
+
+[build]
+system = "autotools"
+pre_configure = [
+    'cd "{src}" && ./autogen.sh',
+]
+configure_flags = [
+    "--host={host}",
+    "--enable-static",
+    "--disable-shared",
+    "--enable-simd",
+]

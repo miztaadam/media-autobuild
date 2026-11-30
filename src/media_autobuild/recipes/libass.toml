@@ -1,0 +1,36 @@
+[recipe]
+name = "libass"
+version = "git"
+description = "Portable ASS/SSA subtitle renderer"
+category = "subtitles"
+license = "ISC"
+homepage = "https://github.com/libass/libass"
+produces = ["lib/libass.a", "lib/pkgconfig/libass.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/libass/libass.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["freetype", "harfbuzz"]
+optional = []
+pacman = [
+    "{mingw_prefix}-fribidi",
+    "{mingw_prefix}-fontconfig",
+    "{mingw_prefix}-libunibreak",
+    "{mingw_prefix}-nasm",
+]
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Dfontconfig=enabled",
+    "-Ddirectwrite=enabled",
+    "-Dlibunibreak=enabled",
+    "-Dasm=enabled",
+    "-Dtest=disabled",
+    "-Dcompare=disabled",
+    "-Dprofile=disabled",
+    "-Dfuzz=disabled",
+]

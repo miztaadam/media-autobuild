@@ -1,0 +1,34 @@
+[recipe]
+name = "x264"
+version = "git"
+description = "H.264/MPEG-4 AVC video encoder library and CLI"
+category = "video-codec"
+license = "GPL-2.0-or-later"
+homepage = "https://www.videolan.org/developers/x264.html"
+produces = ["lib/libx264.a", "lib/pkgconfig/x264.pc"]
+
+[source]
+type = "git"
+url = "https://code.videolan.org/videolan/x264.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm"]
+
+[build]
+system = "autotools"
+configure_flags = [
+    "--host={host}",
+    "--enable-static",
+    "--disable-cli",
+    "--enable-strip",
+    "--bit-depth=all",
+    "--chroma-format=all",
+    "--disable-lavf",
+    "--disable-swscale",
+    "--disable-ffms",
+    "--disable-gpac",
+    "--disable-lsmash",
+]

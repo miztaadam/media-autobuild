@@ -1,0 +1,26 @@
+[recipe]
+name = "opus"
+version = "git"
+description = "Interactive speech and music audio codec"
+category = "audio-codec"
+license = "BSD-3-Clause"
+homepage = "https://opus-codec.org/"
+produces = ["lib/libopus.a", "lib/pkgconfig/opus.pc"]
+
+[source]
+type = "git"
+url = "https://gitlab.xiph.org/xiph/opus.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Ddocs=disabled",
+    "-Dtests=disabled",
+    "-Dextra-programs=disabled",
+]

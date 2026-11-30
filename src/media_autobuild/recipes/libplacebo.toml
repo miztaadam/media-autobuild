@@ -1,0 +1,42 @@
+[recipe]
+name = "libplacebo"
+version = "git"
+description = "Reusable GPU-accelerated video rendering library (Vulkan/D3D11/OpenGL)"
+category = "rendering"
+license = "LGPL-2.1-or-later"
+homepage = "https://code.videolan.org/videolan/libplacebo"
+produces = ["lib/libplacebo.a", "lib/pkgconfig/libplacebo.pc"]
+
+[source]
+type = "git"
+url = "https://code.videolan.org/videolan/libplacebo.git"
+ref = "HEAD"
+submodules = true
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-shaderc",
+    "{mingw_prefix}-spirv-cross",
+    "{mingw_prefix}-lcms2",
+    "{mingw_prefix}-vulkan-loader",
+    "{mingw_prefix}-xxhash",
+    "{mingw_prefix}-python-jinja",
+    "{mingw_prefix}-python-glad",
+]
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Dvulkan=enabled",
+    "-Dd3d11=enabled",
+    "-Dopengl=enabled",
+    "-Dshaderc=enabled",
+    "-Dlcms=enabled",
+    "-Dxxhash=enabled",
+    "-Ddemos=false",
+    "-Dtests=false",
+    "-Dbench=false",
+    "-Dfuzz=false",
+]

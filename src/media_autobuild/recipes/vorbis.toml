@@ -1,0 +1,26 @@
+[recipe]
+name = "vorbis"
+version = "git"
+description = "Ogg Vorbis lossy audio compression library"
+category = "audio-codec"
+license = "BSD-3-Clause"
+homepage = "https://xiph.org/vorbis/"
+produces = ["lib/libvorbis.a", "lib/libvorbisenc.a", "lib/pkgconfig/vorbis.pc"]
+
+[source]
+type = "git"
+url = "https://gitlab.xiph.org/xiph/vorbis.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-libogg"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_TESTING=OFF",
+    "-DINSTALL_CMAKE_PACKAGE_MODULE=OFF",
+    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+]

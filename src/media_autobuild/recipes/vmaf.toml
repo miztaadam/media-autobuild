@@ -1,0 +1,28 @@
+[recipe]
+name = "vmaf"
+version = "git"
+description = "Perceptual video quality assessment algorithm library by Netflix (libvmaf)"
+category = "filter"
+license = "BSD-2-Clause-Patent"
+homepage = "https://github.com/Netflix/vmaf"
+produces = ["lib/libvmaf.a", "lib/pkgconfig/libvmaf.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/Netflix/vmaf.git"
+ref = "HEAD"
+subdir = "libvmaf"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm", "xxd"]
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Denable_tests=false",
+    "-Denable_docs=false",
+    "-Dbuilt_in_models=true",
+    "-Denable_float=true",
+]

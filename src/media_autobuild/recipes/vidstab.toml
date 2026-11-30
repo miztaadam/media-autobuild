@@ -1,0 +1,25 @@
+[recipe]
+name = "vidstab"
+version = "git"
+description = "Video stabilization library (vid.stab)"
+category = "filter"
+license = "GPL-2.0-or-later"
+homepage = "http://public.hronopik.de/vid.stab/"
+produces = ["lib/libvidstab.a", "lib/pkgconfig/vidstab.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/georgmartius/vid.stab.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DUSE_OMP=OFF",
+    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+]

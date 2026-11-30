@@ -1,0 +1,45 @@
+[recipe]
+name = "mpv"
+version = "git"
+description = "Free, open-source, cross-platform hardware-accelerated media player"
+category = "application"
+license = "LGPL-2.1-or-later"
+homepage = "https://mpv.io/"
+produces = ["bin/mpv.exe", "bin/mpv.com"]
+
+[source]
+type = "git"
+url = "https://github.com/mpv-player/mpv.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["ffmpeg", "libass", "libplacebo"]
+optional = ["zimg", "webp"]
+pacman = [
+    "{mingw_prefix}-luajit",
+    "{mingw_prefix}-uchardet",
+    "{mingw_prefix}-rubberband",
+    "{mingw_prefix}-spirv-cross",
+    "{mingw_prefix}-vulkan-loader",
+    "{mingw_prefix}-shaderc",
+]
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Dlibmpv=false",
+    "-Dlua=luajit",
+    "-Duchardet=enabled",
+    "-Drubberband=enabled",
+    "-Dd3d11=enabled",
+    "-Dvulkan=enabled",
+    "-Dwin32-subsystem=windows",
+    "-Dmanpage-build=disabled",
+    "-Dhtml-build=disabled",
+    "-Dpdf-build=disabled",
+]
+gpl_flags = ["-Dgpl=true"]
+
+[build.dep_flags]
+zimg = ["-Dzimg=enabled"]
+webp = []

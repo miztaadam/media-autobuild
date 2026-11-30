@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "media-autobuild"
+version = "0.1.0"
+description = "Declarative Windows (MSYS2/MinGW-w64) media build suite with TOML recipes, DAG dependency resolver, and interactive wizard"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Adam" },
+]
+keywords = ["ffmpeg", "mpv", "msys2", "mingw-w64", "windows", "build-system", "media", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Software Development :: Build Tools",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+media-autobuild = "media_autobuild.cli:main"
+mab = "media_autobuild.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/miztaadam/media-autobuild"
+Repository = "https://github.com/miztaadam/media-autobuild"
+Issues = "https://github.com/miztaadam/media-autobuild/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+media_autobuild = ["recipes/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

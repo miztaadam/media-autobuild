@@ -1,0 +1,90 @@
+[recipe]
+name = "ffmpeg"
+version = "git"
+description = "Complete cross-platform multimedia framework (ffmpeg, ffprobe, libav*)"
+category = "application"
+license = "LGPL-2.1-or-later"
+homepage = "https://ffmpeg.org/"
+produces = ["bin/ffmpeg.exe", "bin/ffprobe.exe", "lib/pkgconfig/libavcodec.pc"]
+
+[source]
+type = "git"
+url = "https://git.ffmpeg.org/ffmpeg.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = [
+    "ffnvcodec",
+    "x264",
+    "x265",
+    "dav1d",
+    "svt-av1",
+    "aom",
+    "vpx",
+    "opus",
+    "vorbis",
+    "fdk-aac",
+    "flac",
+    "webp",
+    "freetype",
+    "harfbuzz",
+    "libass",
+    "libplacebo",
+    "zimg",
+    "soxr",
+    "vidstab",
+    "vmaf",
+    "srt",
+]
+pacman = [
+    "{mingw_prefix}-nasm",
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-bzip2",
+    "{mingw_prefix}-libiconv",
+    "{mingw_prefix}-libxml2",
+    "{mingw_prefix}-openssl",
+]
+
+[build]
+system = "autotools"
+configure_flags = [
+    "--arch=x86_64",
+    "--target-os=mingw32",
+    "--pkg-config-flags=--static",
+    "--enable-static",
+    "--disable-shared",
+    "--disable-doc",
+    "--disable-debug",
+    "--enable-version3",
+    "--enable-schannel",
+    "--enable-d3d11va",
+    "--enable-dxva2",
+    "--enable-mediafoundation",
+    "--enable-libxml2",
+]
+gpl_flags = ["--enable-gpl"]
+nonfree_flags = ["--enable-nonfree"]
+
+[build.dep_flags]
+ffnvcodec = ["--enable-ffnvcodec", "--enable-nvenc", "--enable-nvdec", "--enable-cuvid"]
+x264 = ["--enable-libx264"]
+x265 = ["--enable-libx265"]
+dav1d = ["--enable-libdav1d"]
+svt-av1 = ["--enable-libsvtav1"]
+aom = ["--enable-libaom"]
+vpx = ["--enable-libvpx"]
+opus = ["--enable-libopus"]
+vorbis = ["--enable-libvorbis"]
+fdk-aac = ["--enable-libfdk-aac"]
+flac = ["--enable-encoder=flac", "--enable-decoder=flac"]
+webp = ["--enable-libwebp"]
+freetype = ["--enable-libfreetype"]
+harfbuzz = ["--enable-libharfbuzz"]
+libass = ["--enable-libass"]
+libplacebo = ["--enable-libplacebo"]
+zimg = ["--enable-libzimg"]
+soxr = ["--enable-libsoxr"]
+vidstab = ["--enable-libvidstab"]
+vmaf = ["--enable-libvmaf"]
+srt = ["--enable-libsrt"]

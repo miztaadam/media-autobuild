@@ -1,0 +1,29 @@
+[recipe]
+name = "aom"
+version = "git"
+description = "Alliance for Open Media reference AV1 encoder and decoder"
+category = "video-codec"
+license = "BSD-2-Clause"
+homepage = "https://aomedia.googlesource.com/aom"
+produces = ["lib/libaom.a", "lib/pkgconfig/aom.pc"]
+
+[source]
+type = "git"
+url = "https://aomedia.googlesource.com/aom"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm", "perl"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DENABLE_DOCS=OFF",
+    "-DENABLE_EXAMPLES=OFF",
+    "-DENABLE_TESTS=OFF",
+    "-DENABLE_TESTDATA=OFF",
+    "-DENABLE_TOOLS=OFF",
+    "-DCONFIG_AV1_HIGHBITDEPTH=1",
+]

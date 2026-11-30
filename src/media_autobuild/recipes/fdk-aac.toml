@@ -1,0 +1,24 @@
+[recipe]
+name = "fdk-aac"
+version = "git"
+description = "Fraunhofer FDK AAC audio codec library (nonfree)"
+category = "audio-codec"
+license = "nonfree"
+homepage = "https://github.com/mstorsjo/fdk-aac"
+produces = ["lib/libfdk-aac.a", "lib/pkgconfig/fdk-aac.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/mstorsjo/fdk-aac.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_PROGRAMS=OFF",
+]

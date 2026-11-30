@@ -1,0 +1,24 @@
+[recipe]
+name = "ffnvcodec"
+version = "git"
+description = "FFmpeg NVIDIA Video Codec SDK headers (NVENC/NVDEC/CUVID)"
+category = "hwaccel"
+license = "MIT"
+homepage = "https://git.videolan.org/?p=ffmpeg/nv-codec-headers.git"
+produces = ["include/ffnvcodec/nvEncodeAPI.h", "lib/pkgconfig/ffnvcodec.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/FFmpeg/nv-codec-headers.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "make"
+out_of_tree = false
+make_flags = []
+install_flags = []
