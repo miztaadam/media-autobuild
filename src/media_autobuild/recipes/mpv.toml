@@ -40,8 +40,8 @@ meson_flags = [
     "-Dpdf-build=disabled",
 ]
 static_flags = [
-    "-Dc_link_args={meson_static_link_args}",
-    "-Dcpp_link_args={meson_static_link_args}",
+    '"-Dc_link_args={meson_static_link_args}"',
+    '"-Dcpp_link_args={meson_static_link_args}"',
 ]
 gpl_flags = ["-Dgpl=true"]
 

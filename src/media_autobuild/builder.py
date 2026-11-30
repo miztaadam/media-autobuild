@@ -153,7 +153,7 @@ class BuildEngine:
             "meson_prefer_static": "true" if self.config.static_libs else "false",
             "static_ldflags": " ".join(static_ld_list),
             "static_extra_libs": "-lc++ -lpthread -lm" if is_clang else "-lstdc++ -lpthread -lm",
-            "meson_static_link_args": ",".join(static_ld_list),
+            "meson_static_link_args": "[" + ",".join(f"'{f}'" for f in static_ld_list) + "]",
         }
 
     def collect_dynamic_flags(self, recipe: Recipe, active_deps: list[str]) -> list[str]:
