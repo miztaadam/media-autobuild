@@ -85,6 +85,24 @@ def apply_pc_replacements(
     return modified
 
 
+_SHARED_GCC_RE = re.compile(r"(?<![A-Za-z0-9_-])-lgcc_s(?![A-Za-z0-9_-])")
+
+
+def sanitize_static_pc_files(prefix_dir: Path) -> list[Path]:
+    """Strip -lgcc_s from all installed .pc files so static links never pull in libgcc_s_seh-1.dll."""
+    modified: list[Path] = []
+    for pc_dir in (prefix_dir / "lib" / "pkgconfig", prefix_dir / "share" / "pkgconfig"):
+        if not pc_dir.is_dir():
+            continue
+        for pc_path in sorted(pc_dir.glob("*.pc")):
+            original = pc_path.read_text(encoding="utf-8", errors="replace")
+            cleaned = _SHARED_GCC_RE.sub("", original)
+            if cleaned != original:
+                pc_path.write_text(cleaned, encoding="utf-8")
+                modified.append(pc_path)
+    return modified
+
+
 class BuildEngine:
     """Executes a resolved BuildPlan inside an MSYS2/MinGW-w64 environment."""
 
@@ -441,10 +459,12 @@ class BuildEngine:
             for cmd in commands:
                 self.msys2.run_bash(cmd, env=env, log_file=log_path, dry_run=False, stream=stream)
 
-            if self.config.static_libs and recipe.build.pc_fixups:
-                apply_pc_fixups(self.prefix_dir, recipe.build.pc_fixups)
-            if self.config.static_libs and recipe.build.pc_replacements:
-                apply_pc_replacements(self.prefix_dir, recipe.build.pc_replacements)
+            if self.config.static_libs:
+                if recipe.build.pc_fixups:
+                    apply_pc_fixups(self.prefix_dir, recipe.build.pc_fixups)
+                if recipe.build.pc_replacements:
+                    apply_pc_replacements(self.prefix_dir, recipe.build.pc_replacements)
+                sanitize_static_pc_files(self.prefix_dir)
 
             self.state.record_success(recipe.name, fingerprint, source_rev)
             elapsed = time.monotonic() - t0
