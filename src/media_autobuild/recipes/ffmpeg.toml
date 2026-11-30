@@ -5,7 +5,8 @@ description = "Complete cross-platform multimedia framework (ffmpeg, ffprobe, li
 category = "application"
 license = "LGPL-2.1-or-later"
 homepage = "https://ffmpeg.org/"
-produces = ["bin/ffmpeg.exe", "bin/ffprobe.exe", "lib/pkgconfig/libavcodec.pc"]
+# ffplay.exe is only built when the sdl2 recipe is enabled.
+produces = ["bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/ffplay.exe", "lib/pkgconfig/libavcodec.pc"]
 
 [source]
 type = "git"

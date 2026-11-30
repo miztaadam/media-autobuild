@@ -15,6 +15,7 @@ from typing import Sequence
 
 from media_autobuild.config import BuildConfig
 from media_autobuild.msys2 import Msys2Env, win_to_msys_path
+from media_autobuild.registry import RecipeRegistry
 
 SYSTEM_DLL_PREFIXES = (
     "api-ms-win-",
@@ -238,14 +239,42 @@ class PackageResult:
     ffmpeg_missing_features: list[str] = field(default_factory=list)
 
 
-def discover_binaries(prefix_dir: Path) -> list[Path]:
-    """Find built executables inside `<prefix_dir>/bin`."""
+def discover_binaries(prefix_dir: Path, wanted: Sequence[str] | None = None) -> list[Path]:
+    """Find built executables inside `<prefix_dir>/bin`.
+
+    ``wanted`` narrows the result to the given file names (case-insensitive). Library recipes
+    also drop helper tools into ``bin`` (aomenc.exe, vmaf.exe, ...); those are not what a media
+    package is about, so callers pass the names their target applications produce.
+    """
     bin_dir = prefix_dir / "bin"
     if not bin_dir.is_dir():
         return []
-    return sorted(
+    found = sorted(
         p for p in bin_dir.iterdir() if p.is_file() and p.suffix.lower() in (".exe", ".com")
     )
+    if wanted:
+        names = {w.lower() for w in wanted}
+        selected = [p for p in found if p.name.lower() in names]
+        if selected:
+            return selected
+    return found
+
+
+def target_binary_names(config: BuildConfig) -> list[str]:
+    """Executable names the configured target recipes declare in ``produces`` (``bin/*.exe``)."""
+    try:
+        registry = RecipeRegistry.load_default(extra_dir=config.recipes_dir)
+    except Exception:  # a broken overlay recipe must not prevent packaging what was built
+        return []
+    names: list[str] = []
+    for target in config.targets:
+        if target not in registry:
+            continue
+        for item in registry.get(target).produces:
+            path = Path(item)
+            if path.parent.as_posix() == "bin" and path.suffix.lower() in (".exe", ".com"):
+                names.append(path.name)
+    return names
 
 
 def verify_binary(binary: Path) -> bool:
@@ -323,7 +352,7 @@ def package_build(
     """Strip, audit DLL imports, verify, and zip built media binaries into a portable archive."""
     root = base_dir or Path.cwd()
     prefix_dir = config.resolved_prefix_dir(root)
-    binaries = discover_binaries(prefix_dir)
+    binaries = discover_binaries(prefix_dir, target_binary_names(config))
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
     archive = output_zip or (root / f"media-autobuild-{config.toolchain.value}-{stamp}.zip")

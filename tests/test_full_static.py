@@ -349,6 +349,33 @@ def test_package_strict_rejects_external_dlls(tmp_path: Path, capsys, extra: str
     assert "Strict check failed for: ffmpeg.exe" in capsys.readouterr().err
 
 
+def test_package_ignores_helper_tools_of_library_recipes(tmp_path: Path, capsys) -> None:
+    cfg_file = _package_workspace(tmp_path, SYSTEM_ONLY)
+    bin_dir = tmp_path / "out" / "bin"
+    # Tools installed by library recipes are dynamically linked and are not applications.
+    (bin_dir / "aomenc.exe").write_bytes(_pe64(SYSTEM_ONLY + ["libstdc++-6.dll", "libwinpthread-1.dll"]))
+    (bin_dir / "vmaf.exe").write_bytes(_pe64(SYSTEM_ONLY + ["libgcc_s_seh-1.dll"]))
+    (bin_dir / "ffprobe.exe").write_bytes(_pe64(SYSTEM_ONLY))
+
+    cfg = BuildConfig.load(cfg_file)
+    res = package_build(cfg, base_dir=tmp_path, output_zip=tmp_path / "t.zip", strip=False, verify=False)
+    assert [b.name for b in res.binaries] == ["ffmpeg.exe", "ffprobe.exe"]
+    assert res.non_system_dlls == {}
+
+    rc = main(["package", "-c", str(cfg_file), "-o", str(tmp_path / "s.zip"), "--no-strip", "--no-verify", "--strict"])
+    assert rc == 0
+    assert "aomenc" not in capsys.readouterr().out
+
+
+def test_package_falls_back_to_all_executables_for_library_only_targets(tmp_path: Path) -> None:
+    _package_workspace(tmp_path, SYSTEM_ONLY)
+    (tmp_path / "out" / "bin" / "ffmpeg.exe").rename(tmp_path / "out" / "bin" / "vmaf.exe")
+    cfg = BuildConfig.load(tmp_path / "mab.toml")
+    cfg.targets = ["vmaf"]
+    res = package_build(cfg, base_dir=tmp_path, output_zip=tmp_path / "l.zip", strip=False, verify=False)
+    assert [b.name for b in res.binaries] == ["vmaf.exe"]
+
+
 def test_package_result_reports_driver_dlls(tmp_path: Path) -> None:
     _package_workspace(tmp_path, SYSTEM_ONLY + ["vulkan-1.dll"])
     cfg = BuildConfig.load(tmp_path / "mab.toml")
