@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import struct
 import subprocess
@@ -71,7 +72,6 @@ WINDOWS_SYSTEM_DLLS = {
     "usp10.dll",
     "uxtheme.dll",
     "version.dll",
-    "vulkan-1.dll",
     "winhttp.dll",
     "winmm.dll",
     "winspool.drv",
@@ -81,10 +81,28 @@ WINDOWS_SYSTEM_DLLS = {
 }
 
 
+# Installed by GPU drivers / vendor runtimes rather than by Windows itself. They are never
+# bundled (the system copy must be used), but a binary that hard-imports one refuses to start on
+# machines without it, so a self-contained static build must not import them either.
+DRIVER_RUNTIME_DLLS = {
+    "opencl.dll",
+    "vulkan-1.dll",
+}
+
+
+def is_driver_runtime_dll(dll_name: str) -> bool:
+    """Return True for DLLs that only exist when a GPU driver / vendor runtime installed them."""
+    return dll_name.lower() in DRIVER_RUNTIME_DLLS
+
+
 def is_windows_system_dll(dll_name: str) -> bool:
-    """Return True if dll_name is a standard Windows OS / driver DLL."""
+    """Return True if dll_name ships with Windows or is provided system-wide by a driver."""
     low = dll_name.lower()
-    return low in WINDOWS_SYSTEM_DLLS or low.startswith(SYSTEM_DLL_PREFIXES)
+    return (
+        low in WINDOWS_SYSTEM_DLLS
+        or low in DRIVER_RUNTIME_DLLS
+        or low.startswith(SYSTEM_DLL_PREFIXES)
+    )
 
 
 def inspect_dll_dependencies(binary: Path) -> list[str]:
@@ -169,6 +187,45 @@ def find_non_system_dlls(dll_names: Sequence[str]) -> list[str]:
     return [d for d in dll_names if not is_windows_system_dll(d)]
 
 
+def find_driver_runtime_dlls(dll_names: Sequence[str]) -> list[str]:
+    """Filter a list of imported DLL names down to driver-provided runtime DLLs."""
+    return [d for d in dll_names if is_driver_runtime_dll(d)]
+
+
+_FFMPEG_CONFIGURATION_RE = re.compile(r'^#define\s+FFMPEG_CONFIGURATION\s+"(.*)"\s*$', re.MULTILINE)
+_FFMPEG_DEFINE_RE = re.compile(r"^#define\s+((?:CONFIG|HAVE)_[A-Z0-9_]+)\s+(\d+)\s*$", re.MULTILINE)
+
+
+def audit_ffmpeg_features(ffmpeg_build_dir: Path) -> list[str]:
+    """Return the ``--enable-*`` switches FFmpeg was configured with but did not end up enabling.
+
+    FFmpeg's configure silently drops some requested features when their check fails (hardware
+    acceleration helpers in particular). ``config.h`` records both the configure line and the
+    final ``CONFIG_*`` / ``HAVE_*`` values, so the two can be compared after a build.
+    """
+    config_h = ffmpeg_build_dir / "config.h"
+    if not config_h.is_file():
+        return []
+    text = config_h.read_text(encoding="utf-8", errors="replace")
+    match = _FFMPEG_CONFIGURATION_RE.search(text)
+    if not match:
+        return []
+    components = ffmpeg_build_dir / "config_components.h"
+    if components.is_file():
+        text += "\n" + components.read_text(encoding="utf-8", errors="replace")
+    enabled = {name for name, value in _FFMPEG_DEFINE_RE.findall(text) if value != "0"}
+
+    missing: list[str] = []
+    for token in match.group(1).replace("\\'", "'").split():
+        token = token.strip("'\"")
+        if not token.startswith("--enable-") or "=" in token:
+            continue
+        key = token[len("--enable-") :].replace("-", "_").upper()
+        if f"CONFIG_{key}" not in enabled and f"HAVE_{key}" not in enabled and token not in missing:
+            missing.append(token)
+    return missing
+
+
 @dataclass
 class PackageResult:
     archive_path: Path
@@ -176,6 +233,9 @@ class PackageResult:
     dlls: list[Path] = field(default_factory=list)
     verified: dict[str, bool] = field(default_factory=dict)
     non_system_dlls: dict[str, list[str]] = field(default_factory=dict)
+    driver_dlls: dict[str, list[str]] = field(default_factory=dict)
+    # --enable-* switches FFmpeg was configured with but that are not active in the build.
+    ffmpeg_missing_features: list[str] = field(default_factory=list)
 
 
 def discover_binaries(prefix_dir: Path) -> list[Path]:
@@ -293,9 +353,17 @@ def package_build(
 
     # Audit PE import tables of every staged executable.
     for exe in staged_bins:
-        non_sys = find_non_system_dlls(inspect_dll_dependencies(exe))
+        imported = inspect_dll_dependencies(exe)
+        non_sys = find_non_system_dlls(imported)
         if non_sys:
             result.non_system_dlls[exe.name] = non_sys
+        driver = find_driver_runtime_dlls(imported)
+        if driver:
+            result.driver_dlls[exe.name] = driver
+
+    result.ffmpeg_missing_features = audit_ffmpeg_features(
+        config.resolved_work_dir(root) / "build" / "ffmpeg"
+    )
 
     # Optionally collect only the exact transitive non-system runtime DLLs needed.
     staged_dlls: list[Path] = []
@@ -327,6 +395,13 @@ def package_build(
     if result.non_system_dlls:
         manifest_lines.append("non_system_dll_imports:")
         for exe_name, dll_list in sorted(result.non_system_dlls.items()):
+            manifest_lines.append(f"  - {exe_name}: {', '.join(dll_list)}")
+    if result.ffmpeg_missing_features:
+        manifest_lines.append("ffmpeg_requested_but_not_enabled:")
+        manifest_lines.extend(f"  - {flag}" for flag in result.ffmpeg_missing_features)
+    if result.driver_dlls:
+        manifest_lines.append("driver_dll_imports:")
+        for exe_name, dll_list in sorted(result.driver_dlls.items()):
             manifest_lines.append(f"  - {exe_name}: {', '.join(dll_list)}")
     (staging / "BUILD-INFO.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
 

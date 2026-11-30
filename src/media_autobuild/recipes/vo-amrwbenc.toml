@@ -1,0 +1,20 @@
+[recipe]
+name = "vo-amrwbenc"
+version = "pacman"
+description = "VisualOn AMR-WB encoder"
+category = "audio-codec"
+license = "Apache-2.0"
+homepage = "https://sourceforge.net/projects/opencore-amr/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-vo-amrwbenc",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,21 @@
+[recipe]
+name = "lame"
+version = "pacman"
+description = "LAME MP3 encoder"
+category = "audio-codec"
+license = "LGPL-2.0-or-later"
+homepage = "https://lame.sourceforge.io/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-lame",
+    "{mingw_prefix}-mpg123",
+]
+
+[build]
+system = "pacman"

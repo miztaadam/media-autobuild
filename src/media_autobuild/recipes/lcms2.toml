@@ -1,0 +1,20 @@
+[recipe]
+name = "lcms2"
+version = "pacman"
+description = "Little CMS 2 ICC colour management engine"
+category = "image-codec"
+license = "MIT"
+homepage = "https://www.littlecms.com/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-lcms2",
+]
+
+[build]
+system = "pacman"

@@ -33,16 +33,19 @@ meson_flags = [
     "-Duchardet=enabled",
     "-Drubberband=enabled",
     "-Dd3d11=enabled",
-    "-Dvulkan=enabled",
     "-Dwin32-subsystem=windows",
     "-Dmanpage-build=disabled",
     "-Dhtml-build=disabled",
     "-Dpdf-build=disabled",
 ]
+# Static builds leave the Vulkan backend out: it needs the Vulkan loader DLL at start-up, and the
+# static libplacebo is built without loader linkage (Direct3D 11 stays the default GPU backend).
 static_flags = [
+    "-Dvulkan=disabled",
     "-Dc_link_args={meson_static_link_args}",
     "-Dcpp_link_args={meson_static_link_args}",
 ]
+shared_flags = ["-Dvulkan=enabled"]
 gpl_flags = ["-Dgpl=true"]
 
 [build.dep_flags]

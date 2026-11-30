@@ -1,0 +1,20 @@
+[recipe]
+name = "xavs"
+version = "pacman"
+description = "AVS (Chinese AVS1-P2) video encoder"
+category = "video-codec"
+license = "GPL-2.0-or-later"
+homepage = "https://xavs.sourceforge.net/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-xavs",
+]
+
+[build]
+system = "pacman"

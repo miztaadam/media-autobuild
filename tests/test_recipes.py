@@ -1,10 +1,11 @@
-"""Validation tests for all 23 bundled declarative TOML recipes."""
+"""Validation tests for the bundled declarative TOML recipes."""
 
 from media_autobuild.dag import DependencyGraph
 from media_autobuild.models import LicenseTier
 from media_autobuild.registry import RecipeRegistry
 
-EXPECTED_RECIPES = {
+# Recipes the project has always shipped; the set only grows.
+CORE_RECIPES = {
     "ffmpeg",
     "mpv",
     "x264",
@@ -31,10 +32,9 @@ EXPECTED_RECIPES = {
 }
 
 
-def test_all_23_recipes_present_and_valid() -> None:
+def test_all_recipes_present_and_valid() -> None:
     registry = RecipeRegistry.load_default()
-    assert len(registry) == 23
-    assert set(registry.names()) == EXPECTED_RECIPES
+    assert CORE_RECIPES <= set(registry.names())
 
     for recipe in registry:
         assert recipe.name
@@ -42,11 +42,17 @@ def test_all_23_recipes_present_and_valid() -> None:
         assert recipe.category
         assert recipe.license
         assert recipe.homepage.startswith("http")
-        assert recipe.source.url.startswith("http")
-        assert recipe.produces
+        if recipe.build.system == "pacman":
+            # Provided by MSYS2 packages: nothing to fetch, but the packages must be named.
+            assert recipe.source.type == "pacman"
+            assert recipe.pacman_deps
+            assert all(p.startswith("{mingw_prefix}-") for p in recipe.pacman_deps)
+        else:
+            assert recipe.source.url.startswith("http")
+            assert recipe.produces
 
 
-def test_full_graph_is_acyclic_and_resolves_all_23_recipes() -> None:
+def test_full_graph_is_acyclic_and_resolves_every_recipe() -> None:
     registry = RecipeRegistry.load_default()
     dag = DependencyGraph(registry)
     plan = dag.resolve(
@@ -54,13 +60,15 @@ def test_full_graph_is_acyclic_and_resolves_all_23_recipes() -> None:
         license_tier=LicenseTier.NONFREE,
         include_all_optional=True,
     )
-    assert set(plan.order) == EXPECTED_RECIPES
+    # Every bundled recipe is reachable from the two applications.
+    assert set(plan.order) == set(registry.names())
     # Ordering invariants
     assert plan.order.index("freetype") < plan.order.index("harfbuzz")
     assert plan.order.index("harfbuzz") < plan.order.index("libass")
     assert plan.order.index("libass") < plan.order.index("ffmpeg")
     assert plan.order.index("ffmpeg") < plan.order.index("mpv")
     assert plan.order.index("libplacebo") < plan.order.index("mpv")
+    assert plan.order.index("libdvdread") < plan.order.index("libdvdnav")
 
 
 def test_ffmpeg_declares_dep_flags_for_all_optional_deps() -> None:
@@ -69,3 +77,32 @@ def test_ffmpeg_declares_dep_flags_for_all_optional_deps() -> None:
     for opt in ffmpeg.optional_deps:
         assert opt in ffmpeg.build.dep_flags
         assert len(ffmpeg.build.dep_flags[opt]) >= 1
+    # ...and no orphan flag tables for libraries that can never be selected.
+    assert set(ffmpeg.build.dep_flags) == set(ffmpeg.optional_deps)
+
+
+def test_ffmpeg_enables_each_library_at_most_once() -> None:
+    ffmpeg = RecipeRegistry.load_default().get("ffmpeg")
+    seen: dict[str, str] = {}
+    for dep, flags in ffmpeg.build.dep_flags.items():
+        for flag in flags:
+            if flag.startswith("--enable-") and "=" not in flag:
+                assert flag not in seen, f"{flag} enabled by both {seen.get(flag)} and {dep}"
+                seen[flag] = dep
+    assert not (set(seen) & set(ffmpeg.build.configure_flags))
+
+
+def test_license_ceiling_filters_the_library_set() -> None:
+    registry = RecipeRegistry.load_default()
+    dag = DependencyGraph(registry)
+
+    gpl = dag.resolve(["ffmpeg"], license_tier=LicenseTier.GPL, include_all_optional=True)
+    assert "x264" in gpl.order and "xvid" in gpl.order and "rubberband" in gpl.order
+    assert "fdk-aac" not in gpl.order
+    assert "fdk-aac" in gpl.skipped_optional
+
+    lgpl = dag.resolve(["ffmpeg"], license_tier=LicenseTier.LGPL, include_all_optional=True)
+    for gpl_only in ("x264", "x265", "xvid", "rubberband", "vidstab", "frei0r", "libcdio", "libdvdnav"):
+        assert gpl_only not in lgpl.order, gpl_only
+    for permissive in ("dav1d", "opus", "lame", "libjxl", "openjpeg", "libvpl"):
+        assert permissive in lgpl.order, permissive

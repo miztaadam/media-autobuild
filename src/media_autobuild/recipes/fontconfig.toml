@@ -1,0 +1,23 @@
+[recipe]
+name = "fontconfig"
+version = "pacman"
+description = "Font discovery and matching (drawtext, libass)"
+category = "subtitles"
+license = "MIT"
+homepage = "https://www.freedesktop.org/wiki/Software/fontconfig/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-fontconfig",
+    "{mingw_prefix}-expat",
+    "{mingw_prefix}-gettext-runtime",
+    "{mingw_prefix}-libiconv",
+]
+
+[build]
+system = "pacman"

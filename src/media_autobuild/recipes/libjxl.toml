@@ -1,0 +1,23 @@
+[recipe]
+name = "libjxl"
+version = "pacman"
+description = "JPEG XL encoder/decoder"
+category = "image-codec"
+license = "BSD-3-Clause"
+homepage = "https://github.com/libjxl/libjxl"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libjxl",
+    "{mingw_prefix}-highway",
+    "{mingw_prefix}-brotli",
+    "{mingw_prefix}-lcms2",
+]
+
+[build]
+system = "pacman"

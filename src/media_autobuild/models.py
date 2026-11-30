@@ -64,15 +64,16 @@ def classify_license(license_str: str) -> LicenseTier:
     return LicenseTier.LGPL
 
 
-BuildSystem = Literal["autotools", "cmake", "meson", "make", "custom"]
+BuildSystem = Literal["autotools", "cmake", "meson", "make", "custom", "pacman"]
 
 
 @dataclass(frozen=True)
 class SourceSpec:
     """Where and how to fetch a recipe's source tree."""
 
-    type: Literal["git", "tarball"]
-    url: str
+    # "pacman" means the library is provided prebuilt by MSYS2 packages (no source fetch).
+    type: Literal["git", "tarball", "pacman"]
+    url: str = ""
     ref: str = "HEAD"
     sha256: str = ""
     subdir: str = ""

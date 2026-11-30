@@ -1,0 +1,21 @@
+[recipe]
+name = "zeromq"
+version = "pacman"
+description = "ZeroMQ messaging (zmq filter and protocol)"
+category = "network"
+license = "MPL-2.0"
+homepage = "https://zeromq.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-zeromq",
+    "{mingw_prefix}-libsodium",
+]
+
+[build]
+system = "pacman"

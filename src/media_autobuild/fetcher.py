@@ -42,6 +42,9 @@ class SourceFetcher:
         """Ensure recipe source exists locally and return (effective_src_dir, revision_hash)."""
         dest = self.source_root(recipe)
         pinned = self.locked_revs.get(recipe.name)
+        if recipe.source.type == "pacman":
+            # Prebuilt MSYS2 package: nothing to download, the package list is the revision.
+            return self.effective_source_dir(recipe), "pacman:" + ",".join(recipe.pacman_deps)
         if dry_run:
             return self.effective_source_dir(recipe), f"dry-run:{pinned or recipe.source.ref}"
 

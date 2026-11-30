@@ -36,28 +36,85 @@ optional = [
     "vidstab",
     "vmaf",
     "srt",
+    "gmp",
+    "lcms2",
+    "snappy",
+    "fontconfig",
+    "fribidi",
+    "libbluray",
+    "libcaca",
+    "libdvdread",
+    "libdvdnav",
+    "aribb24",
+    "openjpeg",
+    "zvbi",
+    "rav1e",
+    "libjxl",
+    "xvid",
+    "amf",
+    "libvpl",
+    "libva",
+    "vulkan",
+    "libcdio",
+    "gme",
+    "modplug",
+    "openmpt",
+    "opencore-amr",
+    "lame",
+    "shine",
+    "theora",
+    "twolame",
+    "vo-amrwbenc",
+    "gsm",
+    "lc3",
+    "speex",
+    "ladspa",
+    "bs2b",
+    "mysofa",
+    "rubberband",
+    "kvazaar",
+    "openh264",
+    "xavs",
+    "libssh",
+    "zeromq",
+    "openal",
+    "curl",
+    "cairo",
+    "frei0r",
+    "vapoursynth",
+    "cuda-llvm",
 ]
 pacman = [
     "{mingw_prefix}-nasm",
     "{mingw_prefix}-zlib",
     "{mingw_prefix}-bzip2",
+    "{mingw_prefix}-xz",
     "{mingw_prefix}-libiconv",
     "{mingw_prefix}-libxml2",
-    "{mingw_prefix}-openssl",
 ]
 
 [build]
 system = "autotools"
+# Nothing is auto-detected: every external library is switched on explicitly by its recipe below,
+# so a stray MSYS2 package can never leak a DLL dependency into the binaries.
 configure_flags = [
     "--arch=x86_64",
     "--target-os=mingw32",
+    "--disable-autodetect",
     "--disable-doc",
     "--disable-debug",
     "--enable-version3",
+    "--disable-w32threads",
+    "--enable-pthreads",
     "--enable-schannel",
-    "--enable-d3d11va",
-    "--enable-dxva2",
     "--enable-mediafoundation",
+    "--enable-d3d11va",
+    "--enable-d3d12va",
+    "--enable-dxva2",
+    "--enable-zlib",
+    "--enable-bzlib",
+    "--enable-lzma",
+    "--enable-iconv",
     "--enable-libxml2",
 ]
 static_flags = [
@@ -76,6 +133,7 @@ gpl_flags = ["--enable-gpl"]
 nonfree_flags = ["--enable-nonfree"]
 
 [build.dep_flags]
+# --- built from source by media-autobuild recipes ---
 ffnvcodec = ["--enable-ffnvcodec", "--enable-nvenc", "--enable-nvdec", "--enable-cuvid"]
 x264 = ["--enable-libx264"]
 x265 = ["--enable-libx265"]
@@ -97,3 +155,52 @@ soxr = ["--enable-libsoxr"]
 vidstab = ["--enable-libvidstab"]
 vmaf = ["--enable-libvmaf"]
 srt = ["--enable-libsrt"]
+
+# --- static libraries provided by MSYS2 packages ---
+gmp = ["--enable-gmp"]
+lcms2 = ["--enable-lcms2"]
+snappy = ["--enable-libsnappy"]
+fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
+fribidi = ["--enable-libfribidi"]
+libbluray = ["--enable-libbluray", "--extra-libs='-lintl -liconv'"]
+libcaca = ["--enable-libcaca"]
+libdvdread = ["--enable-libdvdread"]
+libdvdnav = ["--enable-libdvdnav"]
+aribb24 = ["--enable-libaribb24", "--extra-libs='-lpng16 -lz'"]
+openjpeg = ["--enable-libopenjpeg"]
+zvbi = ["--enable-libzvbi"]
+rav1e = ["--enable-librav1e"]
+libjxl = ["--enable-libjxl"]
+xvid = ["--enable-libxvid"]
+amf = ["--enable-amf"]
+libvpl = ["--enable-libvpl"]
+libva = ["--enable-vaapi"]
+vulkan = ["--enable-vulkan"]
+libcdio = ["--enable-libcdio"]
+gme = ["--enable-libgme"]
+modplug = ["--enable-libmodplug", "--extra-cflags=-DMODPLUG_STATIC"]
+openmpt = ["--enable-libopenmpt"]
+opencore-amr = ["--enable-libopencore-amrnb", "--enable-libopencore-amrwb"]
+lame = ["--enable-libmp3lame", "--extra-libs='-lmpg123 -lshlwapi'"]
+shine = ["--enable-libshine"]
+theora = ["--enable-libtheora"]
+twolame = ["--enable-libtwolame", "--extra-cflags=-DLIBTWOLAME_STATIC"]
+vo-amrwbenc = ["--enable-libvo-amrwbenc"]
+gsm = ["--enable-libgsm"]
+lc3 = ["--enable-liblc3"]
+speex = ["--enable-libspeex"]
+ladspa = ["--enable-ladspa"]
+bs2b = ["--enable-libbs2b"]
+mysofa = ["--enable-libmysofa", "--extra-cflags=-DMYSOFA_STATIC"]
+rubberband = ["--enable-librubberband"]
+kvazaar = ["--enable-libkvazaar", "--extra-cflags=-DKVZ_STATIC_LIB"]
+openh264 = ["--enable-libopenh264"]
+xavs = ["--enable-libxavs"]
+libssh = ["--enable-libssh", "--extra-cflags=-DLIBSSH_STATIC", "--extra-libs='-lssl -lcrypto -lz -lws2_32 -lcrypt32 -lbcrypt -liphlpapi -luser32 -ladvapi32'"]
+zeromq = ["--enable-libzmq", "--extra-cflags=-DZMQ_STATIC", "--extra-libs=-lws2_32"]
+openal = ["--enable-openal", "--extra-libs='-lwinmm -lole32 -lavrt -luuid'"]
+curl = ["--enable-libcurl"]
+cairo = ["--enable-cairo", "--extra-cflags=-DCAIRO_WIN32_STATIC_BUILD", "--extra-libs='-lintl -liconv'"]
+frei0r = ["--enable-frei0r"]
+vapoursynth = ["--enable-vapoursynth"]
+"cuda-llvm" = ["--enable-cuda-llvm"]

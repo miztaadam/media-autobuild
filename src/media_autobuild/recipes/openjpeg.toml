@@ -1,0 +1,20 @@
+[recipe]
+name = "openjpeg"
+version = "pacman"
+description = "JPEG 2000 encoder/decoder"
+category = "image-codec"
+license = "BSD-2-Clause"
+homepage = "https://www.openjpeg.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-openjpeg2",
+]
+
+[build]
+system = "pacman"

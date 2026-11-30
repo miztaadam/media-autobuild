@@ -1,0 +1,22 @@
+[recipe]
+name = "libcdio"
+version = "pacman"
+description = "Audio CD grabbing (libcdio-paranoia)"
+category = "input"
+license = "GPL-3.0-or-later"
+homepage = "https://www.gnu.org/software/libcdio/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libcdio-paranoia",
+    "{mingw_prefix}-libcdio",
+    "{mingw_prefix}-libiconv",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,20 @@
+[recipe]
+name = "libva"
+version = "pacman"
+description = "VA-API with the Windows (D3D12) backend"
+category = "hwaccel"
+license = "MIT"
+homepage = "https://github.com/intel/libva"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libva",
+]
+
+[build]
+system = "pacman"

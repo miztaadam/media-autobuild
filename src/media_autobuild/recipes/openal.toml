@@ -1,0 +1,20 @@
+[recipe]
+name = "openal"
+version = "pacman"
+description = "OpenAL Soft audio capture device"
+category = "device"
+license = "LGPL-2.0-or-later"
+homepage = "https://openal-soft.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-openal",
+]
+
+[build]
+system = "pacman"

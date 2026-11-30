@@ -24,12 +24,14 @@ def test_engine_dry_run_generates_expected_commands(tmp_path: Path) -> None:
         cfg.targets,
         enabled_optional=cfg.optional_deps,
         license_tier=cfg.license,
+        include_all_optional=cfg.all_optional,
     )
     engine = BuildEngine(cfg, base_dir=tmp_path)
     summary = engine.build_plan(plan, dry_run=True)
 
     assert summary.ok
-    assert len(summary.results) == 23
+    # The full profile builds every bundled recipe.
+    assert len(summary.results) == len(reg)
     assert all(r.status == BuildStatus.DRY_RUN for r in summary.results)
 
     ffmpeg_res = next(r for r in summary.results if r.recipe == "ffmpeg")
@@ -87,7 +89,7 @@ def test_wizard_interactive_flow_saves_config(tmp_path: Path) -> None:
 def test_cli_subcommands_smoke(tmp_path: Path, capsys) -> None:
     assert main(["recipes"]) == 0
     out = capsys.readouterr().out
-    assert "Registered Recipes (23):" in out
+    assert f"Registered Recipes ({len(RecipeRegistry.load_default())}):" in out
     assert "ffnvcodec" in out
 
     assert main(["recipes", "ffmpeg"]) == 0

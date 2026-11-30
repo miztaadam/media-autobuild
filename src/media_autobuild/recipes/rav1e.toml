@@ -1,0 +1,20 @@
+[recipe]
+name = "rav1e"
+version = "pacman"
+description = "AV1 encoder written in Rust"
+category = "video-codec"
+license = "BSD-2-Clause"
+homepage = "https://github.com/xiph/rav1e"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-rav1e",
+]
+
+[build]
+system = "pacman"

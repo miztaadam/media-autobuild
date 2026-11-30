@@ -1,0 +1,21 @@
+[recipe]
+name = "mysofa"
+version = "pacman"
+description = "SOFA HRTF reader (sofalizer filter)"
+category = "audio-filter"
+license = "BSD-3-Clause"
+homepage = "https://github.com/hoene/libmysofa"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libmysofa",
+    "{mingw_prefix}-zlib",
+]
+
+[build]
+system = "pacman"

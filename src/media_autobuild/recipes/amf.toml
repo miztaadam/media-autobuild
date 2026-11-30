@@ -1,0 +1,20 @@
+[recipe]
+name = "amf"
+version = "pacman"
+description = "AMD Advanced Media Framework headers (AMF encoders)"
+category = "hwaccel"
+license = "MIT"
+homepage = "https://github.com/GPUOpen-LibrariesAndSDKs/AMF"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-amf-headers",
+]
+
+[build]
+system = "pacman"

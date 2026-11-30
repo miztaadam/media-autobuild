@@ -10,8 +10,8 @@ from typing import Iterator
 
 from media_autobuild.models import BuildSpec, BuildSystem, Recipe, SourceSpec
 
-VALID_BUILD_SYSTEMS: set[str] = {"autotools", "cmake", "meson", "make", "custom"}
-VALID_SOURCE_TYPES: set[str] = {"git", "tarball"}
+VALID_BUILD_SYSTEMS: set[str] = {"autotools", "cmake", "meson", "make", "custom", "pacman"}
+VALID_SOURCE_TYPES: set[str] = {"git", "tarball", "pacman"}
 
 
 class RecipeError(ValueError):
@@ -25,10 +25,13 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     build_raw = data.get("build")
     if not isinstance(meta, dict):
         raise RecipeError(f"{recipe_path}: missing [recipe] table")
-    if not isinstance(source_raw, dict):
-        raise RecipeError(f"{recipe_path}: missing [source] table")
     if not isinstance(build_raw, dict):
         raise RecipeError(f"{recipe_path}: missing [build] table")
+    # Recipes backed by prebuilt MSYS2 packages need no [source] table at all.
+    if source_raw is None and str(build_raw.get("system", "")).strip() == "pacman":
+        source_raw = {"type": "pacman"}
+    if not isinstance(source_raw, dict):
+        raise RecipeError(f"{recipe_path}: missing [source] table")
 
     name = str(meta.get("name", "")).strip()
     if not name:
@@ -38,7 +41,7 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     if source_type not in VALID_SOURCE_TYPES:
         raise RecipeError(f"{name}: invalid source.type '{source_type}'")
     source_url = str(source_raw.get("url", "")).strip()
-    if not source_url:
+    if not source_url and source_type != "pacman":
         raise RecipeError(f"{name}: source.url is required")
 
     source = SourceSpec(
@@ -54,6 +57,10 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     build_system = str(build_raw.get("system", "")).strip()
     if build_system not in VALID_BUILD_SYSTEMS:
         raise RecipeError(f"{name}: invalid build.system '{build_system}'")
+    if (build_system == "pacman") != (source_type == "pacman"):
+        raise RecipeError(
+            f"{name}: build.system 'pacman' and source.type 'pacman' must be used together"
+        )
 
     dep_flags_raw = build_raw.get("dep_flags", {})
     dep_flags: dict[str, tuple[str, ...]] = {}
@@ -113,9 +120,12 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     if not isinstance(deps_table, dict):
         deps_table = {}
 
+    if build_system == "pacman" and not _tup(deps_table.get("pacman")):
+        raise RecipeError(f"{name}: pacman recipes must list at least one [dependencies].pacman package")
+
     return Recipe(
         name=name,
-        version=str(meta.get("version", "git")),
+        version=str(meta.get("version", "pacman" if build_system == "pacman" else "git")),
         description=str(meta.get("description", "")),
         category=str(meta.get("category", "misc")),
         license=str(meta.get("license", "UNKNOWN")),

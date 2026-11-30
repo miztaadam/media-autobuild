@@ -95,7 +95,7 @@ def _cmd_plan(args: argparse.Namespace, style: Style) -> int:
             enabled_optional=() if args.no_optional else config.optional_deps,
             disabled=config.disabled_deps,
             license_tier=config.license,
-            include_all_optional=args.all_optional,
+            include_all_optional=args.all_optional or config.all_optional,
         )
     except DependencyError as exc:
         print(style.red(f"Dependency resolution failed: {exc}"), file=sys.stderr)
@@ -140,7 +140,7 @@ def _cmd_build(args: argparse.Namespace, style: Style) -> int:
             enabled_optional=() if args.no_optional else config.optional_deps,
             disabled=config.disabled_deps,
             license_tier=config.license,
-            include_all_optional=args.all_optional,
+            include_all_optional=args.all_optional or config.all_optional,
         )
     except DependencyError as exc:
         print(style.red(f"Dependency resolution failed: {exc}"), file=sys.stderr)
@@ -156,6 +156,7 @@ def _cmd_build(args: argparse.Namespace, style: Style) -> int:
         dry_run=args.dry_run,
         only=args.only,
         stream=args.stream,
+        keep_going=getattr(args, "keep_going", False),
     )
 
     if args.dry_run and args.verbose:
@@ -217,7 +218,7 @@ def _cmd_lock(args: argparse.Namespace, style: Style) -> int:
             enabled_optional=() if args.no_optional else config.optional_deps,
             disabled=config.disabled_deps,
             license_tier=config.license,
-            include_all_optional=args.all_optional,
+            include_all_optional=args.all_optional or config.all_optional,
         )
     except DependencyError as exc:
         print(style.red(f"Dependency resolution failed: {exc}"), file=sys.stderr)
@@ -269,10 +270,39 @@ def _cmd_package(args: argparse.Namespace, style: Style) -> int:
                     f"  WARN     : {name} imports non-system DLL(s): {', '.join(dll_list)}"
                 )
             )
+    static_audit = config.static_libs and not args.include_dlls
+    if res.driver_dlls and static_audit:
+        for name, dll_list in sorted(res.driver_dlls.items()):
+            print(
+                style.yellow(
+                    f"  WARN     : {name} needs driver-provided DLL(s) at start-up: {', '.join(dll_list)}"
+                )
+            )
+    if res.ffmpeg_missing_features:
+        print(
+            style.yellow(
+                "  WARN     : FFmpeg was asked for but did not enable: "
+                + " ".join(res.ffmpeg_missing_features)
+            )
+        )
     if res.verified:
         for name, ok in res.verified.items():
             badge = style.green("OK") if ok else style.yellow("WARN")
             print(f"  Verify   : {name} -> {badge}")
+    if args.strict:
+        problems = sorted(name for name, ok in res.verified.items() if not ok)
+        if static_audit:
+            problems = sorted(set(problems) | set(res.non_system_dlls) | set(res.driver_dlls))
+        if res.ffmpeg_missing_features:
+            problems.append("ffmpeg features " + " ".join(res.ffmpeg_missing_features))
+        if problems:
+            print(
+                style.red(f"Strict check failed for: {', '.join(problems)}"),
+                file=sys.stderr,
+            )
+            return 1
+        if static_audit:
+            print(style.green("  Strict   : every binary is self-contained (Windows system DLLs only)"))
     return 0
 
 
@@ -289,6 +319,7 @@ def _cmd_wizard(args: argparse.Namespace, style: Style) -> int:
             enabled_optional=config.optional_deps,
             disabled=config.disabled_deps,
             license_tier=config.license,
+            include_all_optional=config.all_optional,
         )
         engine = BuildEngine(config, on_event=print)
         summary = engine.build_plan(plan)
@@ -419,6 +450,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--all-optional", action="store_true", help="Enable all license-compatible optional deps")
     p_build.add_argument("--no-pacman", action="store_true", help="Skip pacman package installation")
     p_build.add_argument("--only", help="Build only a single recipe from the resolved plan")
+    p_build.add_argument(
+        "-k",
+        "--keep-going",
+        action="store_true",
+        help="Do not stop at the first failure: keep building everything that is still buildable "
+        "(failed optional dependencies are dropped) and report all failures at the end",
+    )
     p_build.set_defaults(func=_cmd_build)
 
     # bootstrap
@@ -442,6 +480,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_pkg.add_argument("--no-strip", action="store_true", help="Skip stripping debug symbols")
     p_pkg.add_argument("--no-verify", action="store_true", help="Skip -version smoke checks")
     p_pkg.add_argument("--include-dlls", action="store_true", help="Bundle non-system MinGW runtime DLLs")
+    p_pkg.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit non-zero when a binary fails its smoke check, when FFmpeg dropped a requested "
+        "--enable-* feature, or when a static build imports any DLL that is not part of Windows "
+        "itself (MinGW runtime, vulkan-1.dll, OpenCL.dll, ...)",
+    )
     p_pkg.add_argument("--dry-run", action="store_true", help="Show discovered binaries without creating zip")
     p_pkg.set_defaults(func=_cmd_package)
 

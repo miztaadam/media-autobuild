@@ -1,0 +1,20 @@
+[recipe]
+name = "shine"
+version = "pacman"
+description = "Fixed-point MP3 encoder"
+category = "audio-codec"
+license = "LGPL-2.0-or-later"
+homepage = "https://github.com/toots/shine"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-shine",
+]
+
+[build]
+system = "pacman"

@@ -140,10 +140,6 @@ class BuildEngine:
 
     def collect_dynamic_flags(self, recipe: Recipe, active_deps: list[str]) -> list[str]:
         flags: list[str] = []
-        if self.config.static_libs:
-            flags.extend(recipe.build.static_flags)
-        else:
-            flags.extend(recipe.build.shared_flags)
         if self.config.license in (LicenseTier.GPL, LicenseTier.NONFREE):
             flags.extend(recipe.build.gpl_flags)
         if self.config.license == LicenseTier.NONFREE:
@@ -151,6 +147,12 @@ class BuildEngine:
         for dep in active_deps:
             if dep in recipe.build.dep_flags:
                 flags.extend(recipe.build.dep_flags[dep])
+        # Linkage flags go last: for FFmpeg that keeps the C++ runtime (-lstdc++) behind every
+        # library a dependency adds through --extra-libs, which GNU ld needs for static archives.
+        if self.config.static_libs:
+            flags.extend(recipe.build.static_flags)
+        else:
+            flags.extend(recipe.build.shared_flags)
         return flags
 
     def render_commands(
@@ -192,7 +194,9 @@ class BuildEngine:
             cfg_line = (
                 f'cmake -G Ninja -S "{tvars["src"]}" -B "{tvars["build"]}" '
                 f'-DCMAKE_INSTALL_PREFIX="{tvars["prefix"]}" '
+                f"-DCMAKE_INSTALL_LIBDIR=lib "
                 f"-DCMAKE_BUILD_TYPE=Release "
+                f"-DCMAKE_POLICY_VERSION_MINIMUM=3.5 "
                 f"-DBUILD_SHARED_LIBS={tvars['cmake_shared']}"
             )
             if cm_flags:
@@ -206,6 +210,7 @@ class BuildEngine:
             cfg_line = (
                 f'meson setup "{tvars["build"]}" "{tvars["src"]}" '
                 f'--prefix="{tvars["prefix"]}" '
+                f"--libdir=lib "
                 f"--buildtype=release "
                 f"--default-library={tvars['meson_default_library']} "
                 f"-Dprefer_static={tvars['meson_prefer_static']}"
@@ -230,6 +235,10 @@ class BuildEngine:
         elif spec.system == "custom":
             for raw_cmd in spec.custom_commands:
                 commands.append(fmt(raw_cmd))
+
+        elif spec.system == "pacman":
+            # Provided by MSYS2 packages; only optional pre_configure/post_install hooks run.
+            pass
 
         for post in spec.post_install:
             commands.append(fmt(post))
@@ -268,8 +277,13 @@ class BuildEngine:
         dry_run: bool = False,
         only: str | None = None,
         stream: bool = False,
+        keep_going: bool = False,
     ) -> BuildSummary:
-        """Execute all waves in a BuildPlan."""
+        """Execute all waves in a BuildPlan.
+
+        With ``keep_going`` a failed recipe no longer aborts the run: everything that does not
+        depend on it (directly or transitively) is still built, so one pass reports every failure.
+        """
         started = time.monotonic()
         summary = BuildSummary()
 
@@ -288,22 +302,55 @@ class BuildEngine:
             )
 
         waves = [[only]] if only else plan.waves
+        broken: set[str] = set()
         for wave_idx, wave in enumerate(waves, start=1):
             wave_t0 = time.monotonic()
             self._emit(f"[wave {wave_idx}/{len(waves)}] {', '.join(wave)}")
+            wave_deps: dict[str, list[str]] = {n: plan.active_deps_for(n) for n in wave}
+            if broken:
+                runnable: list[str] = []
+                for name in wave:
+                    required = set(plan.recipes[name].deps)
+                    failed_deps = sorted(d for d in wave_deps[name] if d in broken)
+                    blockers = [d for d in failed_deps if d in required]
+                    if blockers:
+                        broken.add(name)
+                        self._emit(f"  [blocked] {name} (failed dependency: {', '.join(blockers)})")
+                        summary.results.append(
+                            BuildStepResult(
+                                recipe=name,
+                                status=BuildStatus.FAILED,
+                                message=f"not built: dependency failed ({', '.join(blockers)})",
+                            )
+                        )
+                        continue
+                    if failed_deps:
+                        # Optional dependencies that failed are dropped so the rest still builds.
+                        self._emit(
+                            f"  [degraded] {name}: building without failed optional "
+                            f"dependencies: {', '.join(failed_deps)}"
+                        )
+                        wave_deps[name] = [d for d in wave_deps[name] if d not in broken]
+                    runnable.append(name)
+                wave = runnable
+                if not wave:
+                    continue
             max_workers = 1 if (dry_run or stream) else max(1, min(self.config.wave_parallelism, len(wave)))
 
             if max_workers == 1:
                 for name in wave:
                     res = self._build_one(
                         plan.recipes[name],
-                        plan.active_deps_for(name),
+                        wave_deps[name],
                         force=force,
                         dry_run=dry_run,
                         stream=stream,
                     )
                     summary.results.append(res)
                     if res.status == BuildStatus.FAILED:
+                        if keep_going:
+                            broken.add(name)
+                            continue
                         summary.total_duration_sec = time.monotonic() - started
                         return summary
             else:
@@ -312,7 +359,7 @@ class BuildEngine:
                         pool.submit(
                             self._build_one,
                             plan.recipes[name],
-                            plan.active_deps_for(name),
+                            wave_deps[name],
                             force=force,
                             dry_run=dry_run,
                             stream=False,
@@ -324,7 +371,10 @@ class BuildEngine:
                         res = fut.result()
                         summary.results.append(res)
                         if res.status == BuildStatus.FAILED:
-                            wave_failed = True
+                            if keep_going:
+                                broken.add(futures[fut])
+                            else:
+                                wave_failed = True
                     if wave_failed:
                         summary.total_duration_sec = time.monotonic() - started
                         return summary

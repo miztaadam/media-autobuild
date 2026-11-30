@@ -24,7 +24,7 @@ def test_config_roundtrip_toml(tmp_path: Path) -> None:
     assert loaded.license == LicenseTier.NONFREE
     assert loaded.jobs == 12
     assert loaded.targets == ["ffmpeg", "mpv"]
-    assert "fdk-aac" in loaded.optional_deps
+    assert loaded.all_optional is True
     assert loaded.disabled_deps == ["aom"]
     assert loaded.recipes_dir == Path("custom_recipes")
 
@@ -33,6 +33,25 @@ def test_all_profiles_load_cleanly() -> None:
     for name in PROFILES:
         cfg = BuildConfig.from_profile(name)
         assert cfg.targets
+
+
+def test_full_profiles_enable_every_optional_library(tmp_path: Path) -> None:
+    full = BuildConfig.from_profile("full")
+    assert full.all_optional and full.license == LicenseTier.NONFREE
+    assert full.targets == ["ffmpeg", "mpv"]
+
+    ff = BuildConfig.from_profile("ffmpeg-full")
+    assert ff.all_optional and ff.license == LicenseTier.GPL
+    assert ff.targets == ["ffmpeg"]
+
+    # Explicit selections keep working and do not switch everything on.
+    std = BuildConfig.from_profile("standard")
+    assert not std.all_optional and "x264" in std.optional_deps
+
+    out = tmp_path / "cfg.toml"
+    ff.save(out)
+    assert "all_optional = true" in out.read_text(encoding="utf-8")
+    assert BuildConfig.load(out).all_optional is True
 
 
 def test_unknown_profile_raises() -> None:

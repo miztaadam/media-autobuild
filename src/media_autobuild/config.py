@@ -43,32 +43,10 @@ PROFILES: dict[str, dict[str, object]] = {
         ],
     },
     "full": {
-        "description": "All 23 recipes including nonfree fdk-aac, aom, vidstab, and vmaf",
+        "description": "Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac",
         "license": LicenseTier.NONFREE,
         "targets": ["ffmpeg", "mpv"],
-        "optional_deps": [
-            "ffnvcodec",
-            "x264",
-            "x265",
-            "dav1d",
-            "svt-av1",
-            "aom",
-            "vpx",
-            "opus",
-            "vorbis",
-            "fdk-aac",
-            "flac",
-            "webp",
-            "freetype",
-            "harfbuzz",
-            "libass",
-            "libplacebo",
-            "zimg",
-            "soxr",
-            "vidstab",
-            "vmaf",
-            "srt",
-        ],
+        "all_optional": True,
     },
     "streaming": {
         "description": "FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking",
@@ -110,6 +88,12 @@ PROFILES: dict[str, dict[str, object]] = {
             "srt",
         ],
     },
+    "ffmpeg-full": {
+        "description": "gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree",
+        "license": LicenseTier.GPL,
+        "targets": ["ffmpeg"],
+        "all_optional": True,
+    },
 }
 
 
@@ -130,6 +114,8 @@ class BuildConfig:
     recipes_dir: Path | None = None
     targets: list[str] = field(default_factory=lambda: ["ffmpeg"])
     optional_deps: list[str] = field(default_factory=list)
+    # When true every optional dependency the license ceiling allows is enabled.
+    all_optional: bool = False
     disabled_deps: list[str] = field(default_factory=list)
     jobs: int = field(default_factory=default_jobs)
     wave_parallelism: int = 2
@@ -151,7 +137,9 @@ class BuildConfig:
         return cls(
             license=prof["license"],  # type: ignore[arg-type]
             targets=list(prof["targets"]),  # type: ignore[arg-type]
-            optional_deps=list(prof["optional_deps"]),  # type: ignore[arg-type]
+            optional_deps=list(prof.get("optional_deps", [])),  # type: ignore[arg-type]
+            all_optional=bool(prof.get("all_optional", False)),
+            disabled_deps=list(prof.get("disabled_deps", [])),  # type: ignore[arg-type]
         )
 
     @classmethod
@@ -179,6 +167,7 @@ class BuildConfig:
             recipes_dir=Path(recipes_dir_val) if recipes_dir_val else None,
             targets=list(selection.get("targets", ["ffmpeg"])),
             optional_deps=list(selection.get("optional_deps", [])),
+            all_optional=bool(selection.get("all_optional", False)),
             disabled_deps=list(selection.get("disabled_deps", [])),
             cflags=str(flags.get("cflags", "-O2 -pipe")),
             cxxflags=str(flags.get("cxxflags", "-O2 -pipe")),
@@ -230,6 +219,7 @@ class BuildConfig:
                 "[selection]",
                 f"targets = {_arr(self.targets)}",
                 f"optional_deps = {_arr(self.optional_deps)}",
+                f"all_optional = {_b(self.all_optional)}",
                 f"disabled_deps = {_arr(self.disabled_deps)}",
                 "",
                 "[flags]",

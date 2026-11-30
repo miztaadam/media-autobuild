@@ -61,7 +61,7 @@ jobs:
           }
           Write-Host "Detected MSYS2 root: $msysRoot"
           media-autobuild doctor --msys2-root "$msysRoot" --toolchain ucrt64
-      - name: Verify all 23 recipes' pacman dependencies resolve in MSYS2
+      - name: Verify every recipe's pacman dependencies resolve in MSYS2
         shell: pwsh
         run: |
           $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"

@@ -1,0 +1,20 @@
+[recipe]
+name = "opencore-amr"
+version = "pacman"
+description = "AMR-NB encoder/decoder and AMR-WB decoder"
+category = "audio-codec"
+license = "Apache-2.0"
+homepage = "https://sourceforge.net/projects/opencore-amr/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-opencore-amr",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,22 @@
+[recipe]
+name = "vulkan"
+version = "pacman"
+description = "Vulkan headers plus the glslc shader compiler used at build time"
+category = "hwaccel"
+license = "Apache-2.0"
+homepage = "https://www.vulkan.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-vulkan-headers",
+    "{mingw_prefix}-spirv-headers",
+    "{mingw_prefix}-shaderc",
+]
+
+[build]
+system = "pacman"

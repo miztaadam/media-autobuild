@@ -1,0 +1,20 @@
+[recipe]
+name = "xvid"
+version = "pacman"
+description = "Xvid MPEG-4 ASP encoder"
+category = "video-codec"
+license = "GPL-2.0-or-later"
+homepage = "https://labs.xvid.com/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-xvidcore",
+]
+
+[build]
+system = "pacman"
