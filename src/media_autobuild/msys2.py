@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -313,13 +314,29 @@ class Msys2Env:
         *,
         log_file: Path | None = None,
         dry_run: bool = False,
+        retries: int = 3,
     ) -> str:
-        """Install required MSYS2/MinGW-w64 packages via pacman --needed --noconfirm."""
+        """Install required MSYS2/MinGW-w64 packages via pacman, retrying transient mirror errors."""
         if not packages:
             return ""
         quoted = " ".join(shlex.quote(p) for p in packages)
         cmd = f"pacman -Sy --needed --noconfirm {quoted}"
-        self.run_bash(cmd, log_file=log_file, dry_run=dry_run)
+        if dry_run:
+            self.run_bash(cmd, log_file=log_file, dry_run=True)
+            return cmd
+
+        for attempt in range(1, max(1, retries) + 1):
+            try:
+                self.run_bash(cmd, log_file=log_file, dry_run=False)
+                return cmd
+            except Msys2Error as exc:
+                transient = any(
+                    tok in exc.log_tail.lower()
+                    for tok in ("429", "failed retrieving file", "connection timed out", "could not resolve")
+                )
+                if not transient or attempt >= retries:
+                    raise
+                time.sleep(attempt * 3)
         return cmd
 
     def doctor(self) -> list[DoctorCheck]:
