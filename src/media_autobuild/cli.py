@@ -359,7 +359,7 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--prefix-dir", help="Install output prefix directory")
     common.add_argument("--recipes-dir", help="Optional directory with custom/override *.toml recipes")
 
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
 
     # wizard
     p_wiz = sub.add_parser("wizard", help="Run interactive configuration wizard")
@@ -446,8 +446,29 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:]) if argv is None else list(argv)
+    launched_no_args = len(raw_argv) == 0
+    args = parser.parse_args(raw_argv)
     style = Style()
+
+    if args.command is None:
+        # Double-clicking the .exe (no arguments) launches the interactive wizard directly.
+        wiz_args = argparse.Namespace(output=DEFAULT_CONFIG_FILENAME, recipes_dir=None)
+        try:
+            rc = int(_cmd_wizard(wiz_args, style))
+        except KeyboardInterrupt:
+            print("\nCancelled.")
+            rc = 130
+        except Exception as exc:
+            print(style.red(f"\nError: {exc}"), file=sys.stderr)
+            rc = 1
+        if launched_no_args and getattr(sys, "frozen", False):
+            try:
+                input("\nPress Enter to exit...")
+            except EOFError:
+                pass
+        return rc
+
     return int(args.func(args, style))
 
 
