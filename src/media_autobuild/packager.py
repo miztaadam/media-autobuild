@@ -62,6 +62,7 @@ WINDOWS_SYSTEM_DLLS = {
     "rpcrt4.dll",
     "secur32.dll",
     "setupapi.dll",
+    "shcore.dll",
     "shell32.dll",
     "shlwapi.dll",
     "strmiids.dll",
@@ -77,6 +78,7 @@ WINDOWS_SYSTEM_DLLS = {
     "winspool.drv",
     "wldap32.dll",
     "ws2_32.dll",
+    "wsock32.dll",
     "wtsapi32.dll",
 }
 
