@@ -11,6 +11,7 @@ produces = ["lib/libzimg.a", "lib/pkgconfig/zimg.pc"]
 type = "git"
 url = "https://github.com/sekrit-twc/zimg.git"
 ref = "HEAD"
+submodules = true
 
 [dependencies]
 required = []
@@ -26,5 +27,4 @@ configure_flags = [
     "--host={host}",
     "--enable-static",
     "--disable-shared",
-    "--enable-simd",
 ]
