@@ -102,6 +102,69 @@ def test_pacman_recipes_contribute_their_packages_to_the_plan(tmp_path: Path) ->
     assert "mingw-w64-clang-x86_64-lame" in plan.pacman_packages(Toolchain.CLANG64)
 
 
+def test_git_clone_is_retried_after_a_transient_failure(tmp_path: Path, monkeypatch) -> None:
+    import subprocess
+
+    import media_autobuild.fetcher as fetcher_mod
+
+    recipe = parse_recipe_dict(
+        {
+            "recipe": {"name": "demo-src", "homepage": "https://example.org/"},
+            "source": {"type": "git", "url": "https://example.org/demo.git"},
+            "build": {"system": "cmake"},
+        }
+    )
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, capture_output=True, text=True):
+        calls.append(list(cmd))
+        if "clone" in cmd:
+            dest = Path(cmd[-1])
+            if sum(1 for c in calls if "clone" in c) < 3:
+                dest.mkdir(parents=True, exist_ok=True)  # a half-written clone
+                (dest / "partial").write_text("x", encoding="utf-8")
+                return subprocess.CompletedProcess(cmd, 128, stdout="", stderr="RPC failed; connection reset")
+            assert not dest.exists(), "the partial clone must be removed before retrying"
+            (dest / ".git").mkdir(parents=True)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="0123abcd\n", stderr="")
+
+    monkeypatch.setattr(fetcher_mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(fetcher_mod.shutil, "which", lambda _name: "git")
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda _secs: None)
+
+    _src, rev = SourceFetcher(tmp_path / "src").fetch(recipe)
+    assert rev == "0123abcd"
+    assert sum(1 for c in calls if "clone" in c) == 3
+
+
+def test_git_clone_gives_up_after_the_last_attempt(tmp_path: Path, monkeypatch) -> None:
+    import subprocess
+
+    import media_autobuild.fetcher as fetcher_mod
+
+    recipe = parse_recipe_dict(
+        {
+            "recipe": {"name": "demo-src", "homepage": "https://example.org/"},
+            "source": {"type": "git", "url": "https://example.org/demo.git"},
+            "build": {"system": "cmake"},
+        }
+    )
+    attempts = []
+
+    def fake_run(cmd, capture_output=True, text=True):
+        attempts.append(cmd)
+        return subprocess.CompletedProcess(cmd, 128, stdout="", stderr="could not resolve host")
+
+    monkeypatch.setattr(fetcher_mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(fetcher_mod.shutil, "which", lambda _name: "git")
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda _secs: None)
+
+    with pytest.raises(fetcher_mod.FetchError, match="could not resolve host"):
+        SourceFetcher(tmp_path / "src").fetch(recipe)
+    assert len(attempts) == SourceFetcher.NETWORK_ATTEMPTS
+
+
 # --------------------------------------------------------------------------------------
 # FFmpeg configure line for a fully static build
 # --------------------------------------------------------------------------------------

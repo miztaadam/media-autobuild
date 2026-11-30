@@ -65,6 +65,7 @@ optional = [
     "pocketsphinx",
     "opencolorio",
     "zeromq",
+    "libjxl",
     "gmp",
     "lcms2",
     "snappy",
@@ -210,6 +211,7 @@ tesseract = ["--enable-libtesseract"]
 pocketsphinx = ["--enable-pocketsphinx"]
 opencolorio = ["--enable-libopencolorio"]
 zeromq = ["--enable-libzmq"]
+libjxl = ["--enable-libjxl"]
 
 # --- static libraries provided by MSYS2 packages ---
 gmp = ["--enable-gmp"]
