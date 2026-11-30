@@ -156,7 +156,7 @@ def test_static_and_shared_linker_flags_for_ffmpeg_and_mpv(tmp_path: Path) -> No
     assert "--enable-static" in ff_cmds
     assert "--extra-cflags=-DLIBXML_STATIC" in ff_cmds
     assert "--extra-ldflags='-static -static-libgcc -static-libstdc++'" in ff_cmds
-    assert "--extra-libs='-lpthread -lm'" in ff_cmds
+    assert "--extra-libs='-lstdc++ -lpthread -lm'" in ff_cmds
 
     mpv_cmds = "\n".join(engine.render_commands(reg.get("mpv"), tmp_path / "src", tmp_path / "bld", []))
     assert "-Dprefer_static=true" in mpv_cmds
