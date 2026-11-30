@@ -19,12 +19,10 @@ optional = []
 pacman = []
 
 [build]
-system = "meson"
-meson_flags = [
-    "-Ddocs=disabled",
-    "-Dtests=disabled",
-    "-Dextra-programs=disabled",
-    "-Ddeep-plc=disabled",
-    "-Ddred=disabled",
-    "-Dosce=disabled",
+system = "cmake"
+cmake_flags = [
+    "-DOPUS_BUILD_PROGRAMS=OFF",
+    "-DOPUS_BUILD_TESTING=OFF",
+    "-DOPUS_INSTALL_PKG_CONFIG_MODULE=ON",
+    "-DOPUS_INSTALL_CMAKE_CONFIG_MODULE=OFF",
 ]
