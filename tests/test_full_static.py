@@ -163,10 +163,13 @@ def test_static_build_keeps_the_vulkan_loader_out(tmp_path: Path) -> None:
 
     placebo_static = "\n".join(static.render_commands(reg.get("libplacebo"), Path("s"), Path("b"), []))
     assert "-Dvk-proc-addr=disabled" in placebo_static
-    # Static override .pc files replace MSYS2's DLL-only shaderc / spirv-cross-c-shared ones.
-    assert "lib/pkgconfig/shaderc.pc" in placebo_static
+    # Static override .pc files: Meson asks for "shaderc_combined" when linking statically, and
+    # MSYS2's own copy of it lacks glslang / SPIRV-Tools.
+    assert '> "' + str(static.prefix_dir).replace("\\", "/") + '/lib/pkgconfig/shaderc_combined.pc"' in placebo_static
     assert "-lshaderc_combined -lglslang -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++" in placebo_static
     assert "lib/pkgconfig/spirv-cross-c-shared.pc" in placebo_static
+    # spirv-cross-c must precede the archives it depends on (GNU ld resolves left to right).
+    assert placebo_static.index("-lspirv-cross-c ") < placebo_static.index("-lspirv-cross-core")
     assert "libvulkan-1" not in placebo_static
 
     placebo_shared = "\n".join(shared.render_commands(reg.get("libplacebo"), Path("s"), Path("b"), []))

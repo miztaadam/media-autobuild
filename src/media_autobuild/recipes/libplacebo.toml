@@ -24,19 +24,23 @@ pacman = [
     "{mingw_prefix}-vulkan-headers",
     "{mingw_prefix}-vulkan-loader",
     "{mingw_prefix}-xxhash",
+    "{mingw_prefix}-libdovi",
     "{mingw_prefix}-python-jinja",
     "{mingw_prefix}-python-glad",
 ]
 
 [build]
 system = "meson"
-# Static builds: MSYS2's shaderc.pc and spirv-cross-c-shared.pc point at DLL import libraries, and
-# its libshaderc_combined.a does not bundle glslang / SPIRV-Tools. Drop two tiny override .pc files
-# into the prefix (which is searched first) that name the full static archive set instead; they
-# are also what FFmpeg and mpv resolve through libplacebo.pc's Requires.private.
+# Static builds: Meson looks up "shaderc_combined" and "spirv-cross-c-shared" via pkg-config. MSYS2's
+# libshaderc_combined.a does not bundle glslang / SPIRV-Tools, its spirv-cross-c-shared.pc points at
+# a DLL import library, and the static spirv-cross-c.pc names only one of the eight archives. Two
+# override .pc files in the prefix (searched first) spell out the complete static archive sets in
+# link order; FFmpeg and mpv resolve them too, through libplacebo.pc's Requires. Include and
+# library directories are taken from MSYS2's own .pc files, so they are native Windows paths.
 pre_configure = [
-    'if [ "{lib_type}" = "static" ]; then mkdir -p "{prefix}/lib/pkgconfig" && printf "Name: shaderc\nDescription: Static shaderc (shaderc_combined + glslang + SPIRV-Tools)\nVersion: %s\nLibs: -lshaderc_combined -lglslang -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++\n" "$(pkg-config --modversion shaderc_combined)" > "{prefix}/lib/pkgconfig/shaderc.pc"; fi',
-    'if [ "{lib_type}" = "static" ]; then printf "Name: spirv-cross-c-shared\nDescription: Static spirv-cross C API\nVersion: %s\nRequires: spirv-cross-c\nLibs: -lspirv-cross-c -lspirv-cross-cpp -lspirv-cross-hlsl -lspirv-cross-msl -lspirv-cross-reflect -lspirv-cross-glsl -lspirv-cross-util -lspirv-cross-core -lstdc++\n" "$(pkg-config --modversion spirv-cross-c)" > "{prefix}/lib/pkgconfig/spirv-cross-c-shared.pc"; fi',
+    'if [ "{lib_type}" = "static" ]; then mkdir -p "{prefix}/lib/pkgconfig" && rm -f "{prefix}/lib/pkgconfig/shaderc.pc" && printf "Name: shaderc_combined\nDescription: Static shaderc with its glslang and SPIRV-Tools dependencies\nVersion: %s\nCflags: %s\nLibs: %s -lshaderc_combined -lglslang -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++\n" "$(pkg-config --modversion shaderc)" "$(pkg-config --cflags shaderc)" "$(pkg-config --libs-only-L shaderc)" > "{prefix}/lib/pkgconfig/shaderc_combined.pc"; fi',
+    'if [ "{lib_type}" = "static" ]; then printf "Name: spirv-cross-c-shared\nDescription: Static spirv-cross C API with all of its component archives\nVersion: %s\nCflags: %s\nLibs: %s -lspirv-cross-c -lspirv-cross-cpp -lspirv-cross-hlsl -lspirv-cross-msl -lspirv-cross-reflect -lspirv-cross-glsl -lspirv-cross-util -lspirv-cross-core -lstdc++\n" "$(pkg-config --modversion spirv-cross-c)" "$(pkg-config --cflags spirv-cross-c)" "$(pkg-config --libs-only-L spirv-cross-c)" > "{prefix}/lib/pkgconfig/spirv-cross-c-shared.pc"; fi',
+    'if [ "{lib_type}" != "static" ]; then rm -f "{prefix}/lib/pkgconfig/shaderc_combined.pc" "{prefix}/lib/pkgconfig/spirv-cross-c-shared.pc"; fi',
 ]
 meson_flags = [
     "-Dvulkan=enabled",
@@ -46,6 +50,8 @@ meson_flags = [
     "-Dglslang=disabled",
     "-Dlcms=enabled",
     "-Dxxhash=enabled",
+    "-Ddovi=enabled",
+    "-Dlibdovi=enabled",
     "-Ddemos=false",
     "-Dtests=false",
     "-Dbench=false",
