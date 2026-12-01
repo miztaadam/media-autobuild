@@ -29,6 +29,11 @@ on:
         required: false
         default: true
         type: boolean
+      standalone_exe:
+        description: "Drive the build with the standalone .exe (as release downloads do), not the pip-installed CLI"
+        required: false
+        default: false
+        type: boolean
   schedule:
     # Weekly Sunday 04:00 UTC full health check
     - cron: "0 4 * * 0"
@@ -42,6 +47,8 @@ jobs:
       MAB_TOOLCHAIN: ${{ inputs.toolchain || 'ucrt64' }}
       # Scheduled runs have no inputs: default to keep-going there too.
       MAB_KEEP_GOING: ${{ github.event_name != 'workflow_dispatch' || inputs.keep_going }}
+      # The command that runs the tool; the standalone-executable step replaces it with the .exe.
+      MAB_CLI: media-autobuild
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,6 +62,23 @@ jobs:
       - name: Install media-autobuild
         shell: pwsh
         run: python -m pip install -e .
+      - name: Build the standalone executable
+        if: ${{ inputs.standalone_exe }}
+        shell: pwsh
+        # The PyInstaller command of release.yml. The rest of the job then plans, builds and
+        # packages with the single-file .exe, the way someone who downloaded a release does.
+        run: |
+          python -m pip install pyinstaller
+          pyinstaller --onefile --clean --name media-autobuild `
+            --paths src `
+            --add-data "src/media_autobuild/recipes;media_autobuild/recipes" `
+            src/media_autobuild/__main__.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed (exit $LASTEXITCODE)" }
+          New-Item -ItemType Directory -Force standalone | Out-Null
+          Copy-Item .\dist\media-autobuild.exe standalone\media-autobuild-windows-x86_64.exe
+          & .\standalone\media-autobuild-windows-x86_64.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "The standalone executable does not start" }
+          "MAB_CLI=$PWD\standalone\media-autobuild-windows-x86_64.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Locate MSYS2 root
         shell: pwsh
         run: |
@@ -68,10 +92,11 @@ jobs:
       - name: Build selected profile end-to-end
         shell: pwsh
         run: |
-          media-autobuild plan --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --pacman
+          Write-Host "Running: $env:MAB_CLI"
+          & $env:MAB_CLI plan --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --pacman
           $extra = @()
           if ($env:MAB_KEEP_GOING -eq 'true') { $extra += '--keep-going' }
-          media-autobuild build --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" @extra
+          & $env:MAB_CLI build --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" @extra
           if ($LASTEXITCODE -ne 0) { throw "media-autobuild build failed (exit $LASTEXITCODE)" }
       # The two verification steps also run after a failed (keep-going) build: whatever was built is
       # still checked, so one run reports as much as possible. The job fails either way.
@@ -81,7 +106,7 @@ jobs:
         run: |
           # --strict fails when a binary does not start, when FFmpeg silently dropped a requested
           # feature, or when a static binary imports anything but Windows system DLLs.
-          media-autobuild package --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" --strict -o "media-autobuild-$env:MAB_PROFILE-$env:MAB_TOOLCHAIN.zip"
+          & $env:MAB_CLI package --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" --strict -o "media-autobuild-$env:MAB_PROFILE-$env:MAB_TOOLCHAIN.zip"
           if ($LASTEXITCODE -ne 0) { throw "Packaging / strict verification failed (exit $LASTEXITCODE)" }
       - name: Register a software Vulkan driver for the tests
         if: ${{ !cancelled() }}
@@ -142,6 +167,14 @@ jobs:
             logs/*.log
             work/build/ffmpeg/ffbuild/config.log
           if-no-files-found: ignore
+      - name: Upload the standalone executable that drove this build
+        if: ${{ inputs.standalone_exe && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-autobuild-windows-exe
+          path: standalone/media-autobuild-windows-x86_64.exe
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload portable media zip
         if: success()
         uses: actions/upload-artifact@v4
