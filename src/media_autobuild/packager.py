@@ -298,14 +298,35 @@ def target_binary_names(config: BuildConfig) -> list[str]:
     return names
 
 
+# Exit codes of a Windows process that never ran properly: NTSTATUS errors such as
+# 0xC0000135 (a DLL is missing), 0xC0000005 (access violation), an uncaught C++ exception
+# (0xE06D7363) and abort() (3).
+def _process_failed(returncode: int) -> bool:
+    if returncode < 0:  # POSIX: killed by a signal
+        return True
+    code = returncode & 0xFFFFFFFF
+    return 0xC0000000 <= code <= 0xCFFFFFFF or code in (0xE06D7363, 0x80000003, 3)
+
+
 def verify_binary(binary: Path) -> bool:
-    """Run a quick `-version` / `--version` check on a built executable."""
-    flag = "-version" if binary.stem.lower() in ("ffmpeg", "ffprobe", "ffplay") else "--version"
+    """Check that a built executable starts.
+
+    FFmpeg's programs must answer ``-version`` with exit code 0. Other programs (encoders,
+    analysers, ...) disagree on how to print a version and often exit non-zero after printing
+    their usage, so for them it is enough that the process ran: it did not fail to load or crash.
+    """
+    is_ffmpeg = binary.stem.lower() in ("ffmpeg", "ffprobe", "ffplay")
+    flag = "-version" if is_ffmpeg else "--version"
     try:
-        proc = subprocess.run([str(binary), flag], capture_output=True, text=True, timeout=15)
-        return proc.returncode == 0
+        proc = subprocess.run(
+            [str(binary), flag], capture_output=True, text=True, errors="replace",
+            timeout=30, stdin=subprocess.DEVNULL,
+        )
     except (OSError, subprocess.TimeoutExpired):
         return False
+    if is_ffmpeg:
+        return proc.returncode == 0
+    return not _process_failed(proc.returncode)
 
 
 def _collect_required_dlls(
