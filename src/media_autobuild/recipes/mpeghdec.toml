@@ -34,7 +34,9 @@ cmake_flags = [
 static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']
 post_install = [
     'mkdir -p "{prefix}/bin" && cp "{build}"/bin/mpeghDecoder.exe "{prefix}/bin/" 2>/dev/null || cp "$(find "{build}" -name mpeghDecoder.exe | head -1)" "{prefix}/bin/"',
-    'if [ "{lib_type}" = "static" ]; then sed -i "/MPEGHDEC_STATIC/!s/^Cflags:.*/& -DMPEGHDEC_STATIC/" "{prefix}/lib/pkgconfig/mpeghdec.pc"; fi',
+    # Static builds must not see the headers' dllimport declarations. The .pc file may have CRLF
+    # line endings, so the define goes in before the carriage return.
+    'if [ "{lib_type}" = "static" ]; then sed -i -E "/MPEGHDEC_STATIC/!s/^(Cflags:[^\r]*)/\1 -DMPEGHDEC_STATIC/" "{prefix}/lib/pkgconfig/mpeghdec.pc"; fi',
 ]
 
 [build.pc_fixups]
