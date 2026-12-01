@@ -1,0 +1,30 @@
+[recipe]
+name = "dovi_tool"
+version = "git"
+description = "dovi_tool: Dolby Vision RPU metadata tool"
+category = "tool"
+license = "MIT"
+homepage = "https://github.com/quietvoid/dovi_tool"
+produces = ["bin/dovi_tool.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/quietvoid/dovi_tool.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-rust"]
+
+[build]
+system = "custom"
+custom_commands = [
+    'cd "{src}" && cargo build --release --locked --target-dir "{build}"',
+    'mkdir -p "{prefix}/bin" && cp "{build}/release/dovi_tool.exe" "{prefix}/bin/dovi_tool.exe"',
+]
+
+# Release builds without debug info and with symbols stripped (Cargo's own settings).
+[build.env]
+CARGO_PROFILE_RELEASE_DEBUG = "false"
+CARGO_PROFILE_RELEASE_STRIP = "symbols"

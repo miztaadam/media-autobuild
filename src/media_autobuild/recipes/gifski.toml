@@ -1,0 +1,30 @@
+[recipe]
+name = "gifski"
+version = "git"
+description = "gifski: high-quality GIF encoder"
+category = "tool"
+license = "AGPL-3.0-or-later"
+homepage = "https://github.com/ImageOptim/gifski"
+produces = ["bin/gifski.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/ImageOptim/gifski.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-rust"]
+
+[build]
+system = "custom"
+custom_commands = [
+    'cd "{src}" && cargo build --release --locked --target-dir "{build}"',
+    'mkdir -p "{prefix}/bin" && cp "{build}/release/gifski.exe" "{prefix}/bin/gifski.exe"',
+]
+
+# Release builds without debug info and with symbols stripped (Cargo's own settings).
+[build.env]
+CARGO_PROFILE_RELEASE_DEBUG = "false"
+CARGO_PROFILE_RELEASE_STRIP = "symbols"

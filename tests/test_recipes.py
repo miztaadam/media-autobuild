@@ -1,5 +1,6 @@
 """Validation tests for the bundled declarative TOML recipes."""
 
+from media_autobuild.config import TOOL_TARGETS
 from media_autobuild.dag import DependencyGraph
 from media_autobuild.models import LicenseTier
 from media_autobuild.registry import RecipeRegistry
@@ -56,7 +57,7 @@ def test_full_graph_is_acyclic_and_resolves_every_recipe() -> None:
     registry = RecipeRegistry.load_default()
     dag = DependencyGraph(registry)
     plan = dag.resolve(
-        ["ffmpeg", "mpv"],
+        ["ffmpeg", "mpv", *TOOL_TARGETS],
         license_tier=LicenseTier.NONFREE,
         include_all_optional=True,
     )
@@ -112,3 +113,13 @@ def test_license_ceiling_filters_the_library_set() -> None:
         assert gpl_only not in lgpl.order, gpl_only
     for permissive in ("dav1d", "opus", "lame", "openjpeg", "libvpl", "vvenc", "whisper"):
         assert permissive in lgpl.order, permissive
+
+
+def test_every_tool_recipe_is_built_by_the_full_profile() -> None:
+    registry = RecipeRegistry.load_default()
+    tools = {r.name for r in registry if r.category == "tool"}
+    assert tools == set(TOOL_TARGETS)
+    for name in tools:
+        recipe = registry.get(name)
+        programs = [p for p in recipe.produces if p.startswith("bin/") and p.endswith(".exe")]
+        assert programs, f"{name} declares no bin/*.exe in produces"

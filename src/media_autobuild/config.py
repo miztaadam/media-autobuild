@@ -11,6 +11,17 @@ from media_autobuild.models import LicenseTier, Toolchain
 
 DEFAULT_CONFIG_FILENAME = "media-autobuild.toml"
 
+
+# Standalone command-line programs (recipes with category "tool") that the "full" profile builds
+# next to FFmpeg and mpv, like media-autobuild_suite's standalone option.
+TOOL_TARGETS: tuple[str, ...] = (
+    "ripgrep",
+    "dssim",
+    "gifski",
+    "dovi_tool",
+    "hdr10plus_tool",
+)
+
 PROFILES: dict[str, dict[str, object]] = {
     "minimal": {
         "description": "Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs",
@@ -43,9 +54,9 @@ PROFILES: dict[str, dict[str, object]] = {
         ],
     },
     "full": {
-        "description": "Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac",
+        "description": "Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools",
         "license": LicenseTier.NONFREE,
-        "targets": ["ffmpeg", "mpv"],
+        "targets": ["ffmpeg", "mpv", *TOOL_TARGETS],
         "all_optional": True,
     },
     "streaming": {
