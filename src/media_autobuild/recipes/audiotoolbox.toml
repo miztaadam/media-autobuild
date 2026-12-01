@@ -1,0 +1,23 @@
+[recipe]
+name = "audiotoolbox"
+version = "git"
+description = "AudioToolboxWrapper: Apple AudioToolbox codecs (aac_at, alac_at, ...) through the DLLs that come with iTunes"
+category = "audio-codec"
+# The wrapper itself is WTFPL, but it is only useful with Apple's proprietary DLLs, which may
+# not be redistributed; the recipe is therefore kept to the nonfree tier.
+license = "proprietary"
+homepage = "https://github.com/cynagenautes/AudioToolboxWrapper"
+produces = ["lib/libAudioToolboxWrapper.a"]
+
+[source]
+type = "git"
+url = "https://github.com/cynagenautes/AudioToolboxWrapper.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"

@@ -72,6 +72,9 @@ optional = [
     "gmp",
     "librtmp",
     "svt-hevc",
+    "decklink",
+    "mpeghdec",
+    "audiotoolbox",
     "vvdec",
     "lcms2",
     "snappy",
@@ -230,6 +233,11 @@ gmp = ["--enable-gmp"]
 librtmp = ["--enable-librtmp"]
 "svt-hevc" = ["--enable-libsvthevc"]
 vvdec = ["--enable-libvvdec"]
+decklink = ["--enable-decklink"]
+mpeghdec = ["--enable-libmpeghdec"]
+# AudioToolbox through AudioToolboxWrapper, which loads Apple's DLLs (from iTunes) on first use:
+# ffmpeg.exe still starts without them, the *_at codecs then report an error.
+audiotoolbox = ["--enable-audiotoolbox", "--disable-outdev=audiotoolbox", "--extra-libs=-lAudioToolboxWrapper"]
 lcms2 = ["--enable-lcms2"]
 snappy = ["--enable-libsnappy"]
 fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
@@ -285,4 +293,13 @@ vapoursynth = ["--enable-vapoursynth"]
 ]
 vvdec = [
     'curl -fsSL --retry 3 -o "{build}/vvdec.patch" "https://raw.githubusercontent.com/wiki/fraunhoferhhi/vvdec/data/patch/v9-libvvdec.patch" && git -C "{src}" apply "{build}/vvdec.patch"',
+]
+# The DeckLink headers media-autobuild_suite ships are the current SDK, which already contains
+# what FFmpeg includes from the separate v14.2.1 compatibility header.
+decklink = [
+    'sed -i "/#include <DeckLinkAPI_v14_2_1.h>/d" "{src}/libavdevice/decklink_dec.cpp" "{src}/libavdevice/decklink_enc.cpp" "{src}/libavdevice/decklink_common.cpp"',
+]
+# configure looks for the macOS framework; on Windows the wrapper library stands in for it.
+audiotoolbox = [
+    'sed -i "s/enabled audiotoolbox \\&\\& check_apple_framework.*/enable audiotoolbox/" "{src}/configure"',
 ]
