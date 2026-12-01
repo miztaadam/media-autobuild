@@ -1,6 +1,6 @@
 """Validation tests for the bundled declarative TOML recipes."""
 
-from media_autobuild.config import TOOL_TARGETS
+from media_autobuild.config import PLUGIN_TARGETS, TOOL_TARGETS
 from media_autobuild.dag import DependencyGraph
 from media_autobuild.models import LicenseTier
 from media_autobuild.registry import RecipeRegistry
@@ -57,7 +57,7 @@ def test_full_graph_is_acyclic_and_resolves_every_recipe() -> None:
     registry = RecipeRegistry.load_default()
     dag = DependencyGraph(registry)
     plan = dag.resolve(
-        ["ffmpeg", "mpv", *TOOL_TARGETS],
+        ["ffmpeg", "mpv", *TOOL_TARGETS, *PLUGIN_TARGETS],
         license_tier=LicenseTier.NONFREE,
         include_all_optional=True,
     )
@@ -123,3 +123,11 @@ def test_every_tool_recipe_is_built_by_the_full_profile() -> None:
         recipe = registry.get(name)
         programs = [p for p in recipe.produces if p.startswith("bin/") and p.endswith(".exe")]
         assert programs, f"{name} declares no bin/*.exe in produces"
+
+
+def test_every_plugin_recipe_is_shipped_by_the_full_profile() -> None:
+    registry = RecipeRegistry.load_default()
+    plugins = {r.name for r in registry if r.category == "plugin"}
+    assert plugins == set(PLUGIN_TARGETS)
+    for name in plugins:
+        assert any(p.startswith("bin/") and p.endswith(".dll") for p in registry.get(name).produces), name

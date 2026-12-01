@@ -19,10 +19,10 @@ pacman = []
 
 [build]
 system = "cmake"
-# The patch media-autobuild_suite applies (MinGW build fixes). Sources are reset first so a
-# rebuild re-applies it cleanly.
+# CMake downloads mpeghdec's "ilo" helper at configure time. Its release tag does not build with
+# MinGW; media-autobuild_suite uses a fork commit with the fix (its whole patch is this swap).
 pre_configure = [
-    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq && curl -fsSL --retry 3 -o "{build}/mabs.patch" "https://github.com/Fraunhofer-IIS/mpeghdec/compare/main...1480c1:mpeghdec:mabs.patch" && git -C "{src}" apply "{build}/mabs.patch"',
+    'git -C "{src}" checkout -q -- CMakeLists.txt && sed -i -e "s|https://github.com/Fraunhofer-IIS/ilo.git|https://github.com/1480c1/ilo.git|" -e "/ilo.git/{{n;s|GIT_TAG .*|GIT_TAG        145435811234b4cc414a4cc2ff064d47d5f12d94|}}" "{src}/CMakeLists.txt"',
 ]
 # mpeghdec bundles parts of the FDK; the symbol prefix keeps them apart from libfdk-aac's.
 cmake_flags = [

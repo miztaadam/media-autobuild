@@ -22,6 +22,13 @@ TOOL_TARGETS: tuple[str, ...] = (
     "hdr10plus_tool",
 )
 
+# Run-time plug-in DLLs (recipes with category "plugin"): shipped next to the programs, which load
+# them when they need them.
+PLUGIN_TARGETS: tuple[str, ...] = (
+    "libaacs",
+    "libbdplus",
+)
+
 PROFILES: dict[str, dict[str, object]] = {
     "minimal": {
         "description": "Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs",
@@ -56,7 +63,7 @@ PROFILES: dict[str, dict[str, object]] = {
     "full": {
         "description": "Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools",
         "license": LicenseTier.NONFREE,
-        "targets": ["ffmpeg", "mpv", *TOOL_TARGETS],
+        "targets": ["ffmpeg", "mpv", *TOOL_TARGETS, *PLUGIN_TARGETS],
         "all_optional": True,
     },
     "streaming": {

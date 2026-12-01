@@ -2,7 +2,7 @@
 
 Declarative Windows (**MSYS2 / MinGW-w64**) media build suite in pure Python 3.11+.
 
-Build static or shared **FFmpeg**, **mpv**, and 111 supporting codec, subtitle, filter, GPU, capture and
+Build static or shared **FFmpeg**, **mpv**, and 113 supporting codec, subtitle, filter, GPU, capture and
 streaming libraries from clean, auditable TOML recipes — orchestrated by a topological DAG dependency resolver
 and an interactive terminal wizard. The `ffmpeg-full` profile produces a self-contained `ffmpeg.exe` in the spirit
 of the gyan.dev "full" builds: 102 library recipes behind 100 FFmpeg `--enable-*` switches, all
@@ -11,7 +11,7 @@ linked statically.
 ## Features
 
 - **Zero runtime dependencies** — pure Python 3.11+ standard library (`tomllib`, `argparse`, `subprocess`, `concurrent.futures`).
-- **113 declarative TOML recipes** — 66 built from upstream source, 47 backed by MSYS2's prebuilt *static* packages (see [Bundled Recipes](#bundled-recipes-113)).
+- **115 declarative TOML recipes** — 68 built from upstream source, 47 backed by MSYS2's prebuilt *static* packages (see [Bundled Recipes](#bundled-recipes-115)).
 - **Truly static binaries** — static builds link every library statically; `package --strict` proves it by auditing the PE import table (only Windows system DLLs allowed — no MinGW runtime, no `vulkan-1.dll`, no `OpenCL.dll`).
 - **DAG dependency resolver** — Kahn's algorithm wave scheduling (parallelizes independent leaf builds), explicit DFS cycle detection, license ceiling enforcement (`lgpl` / `gpl` / `nonfree`), ASCII dependency tree, and Graphviz DOT export.
 - **MSYS2 / MinGW-w64 native integration** — supports `ucrt64` (default), `mingw64`, and `clang64` subsystems with automatic Windows-to-POSIX path conversion, `PKG_CONFIG_PATH` wiring, `pacman --needed` dependency installation, and `doctor` diagnostics.
@@ -54,7 +54,7 @@ media-autobuild wizard
 # Or generate a config file from a profile
 media-autobuild init --profile standard
 
-# Inspect all 113 bundled recipes
+# Inspect all 115 bundled recipes
 media-autobuild recipes
 media-autobuild recipes ffmpeg
 
@@ -127,7 +127,7 @@ FFmpeg features that are deliberately not enabled:
 | --- | --- | --- | --- | --- |
 | `minimal` | `gpl` | `ffmpeg` | 7 | Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs |
 | `standard` | `gpl` | `ffmpeg`, `mpv` | 21 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
-| `full` | `nonfree` | `ffmpeg`, `mpv`, `ripgrep`, `dssim`, `gifski`, `dovi_tool`, `hdr10plus_tool` | 113 | Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools |
+| `full` | `nonfree` | `ffmpeg`, `mpv`, `ripgrep`, `dssim`, `gifski`, `dovi_tool`, `hdr10plus_tool`, `libaacs`, `libbdplus` | 115 | Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools |
 | `streaming` | `nonfree` | `ffmpeg` | 11 | FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking |
 | `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 21 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
 | `ffmpeg-full` | `gpl` | `ffmpeg` | 103 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
@@ -136,9 +136,9 @@ FFmpeg features that are deliberately not enabled:
 profiles list their libraries explicitly. Individual libraries can always be dropped with `disabled_deps` in
 `media-autobuild.toml`.
 
-## Bundled Recipes (113)
+## Bundled Recipes (115)
 
-### Built from source (66)
+### Built from source (68)
 
 | Recipe | Category | Build System | License | FFmpeg switch |
 | --- | --- | --- | --- | --- |
@@ -181,6 +181,8 @@ profiles list their libraries explicitly. Individual libraries can always be dro
 | `rabbitmq-c` | network | cmake | MIT | `--enable-librabbitmq` |
 | `srt` | network | cmake | MPL-2.0 | `--enable-libsrt` |
 | `zeromq` | network | cmake | MPL-2.0 | `--enable-libzmq` |
+| `libaacs` | plugin | custom | LGPL-2.1-or-later | - |
+| `libbdplus` | plugin | custom | LGPL-2.1-or-later | - |
 | `libplacebo` | rendering | meson | LGPL-2.1-or-later | `--enable-libplacebo` `--enable-vulkan` |
 | `aribcaption` | subtitles | cmake | MIT | `--enable-libaribcaption` |
 | `freetype` | subtitles | meson | FTL | `--enable-libfreetype` |

@@ -257,7 +257,7 @@ def _ffmpeg_configure_line(engine: BuildEngine) -> str:
     cmds = engine.render_commands(
         plan.recipes["ffmpeg"], Path("src"), Path("bld"), plan.active_deps_for("ffmpeg")
     )
-    return next(c for c in cmds if "/configure" in c)
+    return next(c for c in cmds if "/configure\" --prefix=" in c)
 
 
 def test_static_ffmpeg_configure_line_is_explicit_and_static(tmp_path: Path) -> None:
@@ -369,7 +369,7 @@ def test_libplacebo_alone_still_gets_ffmpeg_vulkan_support(tmp_path: Path) -> No
     assert "vulkan" in plan.order and plan.order.index("vulkan") < plan.order.index("libplacebo")
     active = plan.active_deps_for("ffmpeg")
     assert "libplacebo" in active and "vulkan" not in active
-    line = next(c for c in engine.render_commands(plan.recipes["ffmpeg"], Path("s"), Path("b"), active) if "/configure" in c)
+    line = next(c for c in engine.render_commands(plan.recipes["ffmpeg"], Path("s"), Path("b"), active) if "/configure\" --prefix=" in c)
     assert "--enable-libplacebo" in line and "--enable-vulkan" in line
 
 
@@ -700,7 +700,7 @@ def test_ffmpeg_is_patched_only_for_the_libraries_that_need_it(tmp_path: Path) -
     plan = _full_plan(engine)
     ffmpeg = plan.recipes["ffmpeg"]
     with_all = engine.render_commands(ffmpeg, Path("src"), Path("bld"), plan.active_deps_for("ffmpeg"))
-    configure = next(i for i, c in enumerate(with_all) if "/configure" in c)
+    configure = next(i for i, c in enumerate(with_all) if "/configure\" --prefix=" in c)
     # Pristine sources first, then one patch per library, all before configure.
     assert with_all[0].startswith('git -C "src" reset --hard -q')
     patches = [c for c in with_all[:configure] if "apply" in c]

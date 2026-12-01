@@ -256,6 +256,8 @@ class PackageResult:
     verified: dict[str, bool] = field(default_factory=dict)
     non_system_dlls: dict[str, list[str]] = field(default_factory=dict)
     driver_dlls: dict[str, list[str]] = field(default_factory=dict)
+    # Run-time plug-in DLLs shipped next to the programs (e.g. libaacs.dll, loaded by libbluray).
+    plugins: list[Path] = field(default_factory=list)
     # --enable-* switches FFmpeg was configured with but that are not active in the build.
     ffmpeg_missing_features: list[str] = field(default_factory=list)
 
@@ -295,6 +297,22 @@ def target_binary_names(config: BuildConfig) -> list[str]:
             path = Path(item)
             if path.parent.as_posix() == "bin" and path.suffix.lower() in (".exe", ".com"):
                 names.append(path.name)
+    return names
+
+
+def target_plugin_names(config: BuildConfig) -> list[str]:
+    """Plug-in DLLs (``bin/*.dll`` in ``produces``) of the configured target recipes."""
+    try:
+        registry = RecipeRegistry.load_default(extra_dir=config.recipes_dir)
+    except Exception:  # a broken overlay recipe must not prevent packaging what was built
+        return []
+    names: list[str] = []
+    for target in config.targets:
+        if target in registry:
+            for item in registry.get(target).produces:
+                path = Path(item)
+                if path.parent.as_posix() == "bin" and path.suffix.lower() == ".dll":
+                    names.append(path.name)
     return names
 
 
@@ -422,8 +440,22 @@ def package_build(
             msys2.run_bash(f'strip --strip-unneeded "{win_to_msys_path(dest)}"')
         staged_bins.append(dest)
 
-    # Audit PE import tables of every staged executable.
-    for exe in staged_bins:
+    # Plug-in DLLs that programs load at run time when present (they are not imported).
+    staged_plugins: list[Path] = []
+    for name in target_plugin_names(config):
+        plugin = prefix_dir / "bin" / name
+        if not plugin.is_file():
+            continue
+        dest = staging / plugin.name
+        shutil.copy2(plugin, dest)
+        if strip and msys2.is_installed():
+            msys2.run_bash(f'strip --strip-unneeded "{win_to_msys_path(dest)}"')
+        staged_plugins.append(dest)
+    result.plugins = staged_plugins
+
+    # Audit PE import tables of every staged executable and plug-in: a plug-in that needs a
+    # non-system DLL would just fail to load, so it is held to the same standard.
+    for exe in [*staged_bins, *staged_plugins]:
         imported = inspect_dll_dependencies(exe)
         non_sys = find_non_system_dlls(imported)
         if non_sys:
@@ -460,6 +492,9 @@ def package_build(
         "binaries:",
         *[f"  - {b.name}" for b in staged_bins],
     ]
+    if staged_plugins:
+        manifest_lines.append("plugins (loaded at run time when present):")
+        manifest_lines.extend(f"  - {d.name}" for d in staged_plugins)
     if staged_dlls:
         manifest_lines.append("dlls:")
         manifest_lines.extend(f"  - {d.name}" for d in staged_dlls)

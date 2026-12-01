@@ -261,6 +261,8 @@ def _cmd_package(args: argparse.Namespace, style: Style) -> int:
 
     print(style.green(f"Created package: {res.archive_path}"))
     print(f"  Binaries : {', '.join(b.name for b in res.binaries)}")
+    if res.plugins:
+        print(f"  Plug-ins : {', '.join(p.name for p in res.plugins)} (loaded at run time when present)")
     if res.dlls:
         print(f"  DLLs     : {len(res.dlls)} bundled")
     if res.non_system_dlls and config.static_libs and not args.include_dlls:
