@@ -1,0 +1,25 @@
+[recipe]
+name = "svt-hevc"
+version = "git"
+description = "Intel Scalable Video Technology HEVC encoder (SVT-HEVC, archived upstream)"
+category = "video-codec"
+license = "BSD-2-Clause-Patent"
+homepage = "https://github.com/OpenVisualCloud/SVT-HEVC"
+produces = ["lib/libSvtHevcEnc.a", "lib/pkgconfig/SvtHevcEnc.pc", "bin/SvtHevcEncApp.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/OpenVisualCloud/SVT-HEVC.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-yasm"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DUNIX=OFF",
+    "-DBUILD_APP=ON",
+]

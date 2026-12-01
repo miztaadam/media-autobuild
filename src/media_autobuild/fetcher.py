@@ -100,6 +100,8 @@ class SourceFetcher:
                 self._run_network([git, "-C", str(dest), "fetch", "--all", "--tags"], recipe.name)
                 self._run([git, "-C", str(dest), "checkout", pinned_commit], recipe.name)
         elif self.update_sources:
+            # Recipes may patch tracked files in pre_configure; a fast-forward needs them pristine.
+            self._run([git, "-C", str(dest), "reset", "--hard", "-q"], recipe.name)
             self._run_network(
                 [git, "-C", str(dest), "fetch", "--all", "--tags", "--prune"], recipe.name
             )

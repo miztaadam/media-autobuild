@@ -71,6 +71,8 @@ optional = [
     "libjxl",
     "gmp",
     "librtmp",
+    "svt-hevc",
+    "vvdec",
     "lcms2",
     "snappy",
     "fontconfig",
@@ -129,6 +131,10 @@ pacman = [
 system = "autotools"
 # Nothing is auto-detected: every external library is switched on explicitly by its recipe below,
 # so a stray MSYS2 package can never leak a DLL dependency into the binaries.
+# The checkout is patched for some libraries below, so every build starts from pristine sources.
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq',
+]
 configure_flags = [
     "--arch=x86_64",
     "--target-os=mingw32",
@@ -222,6 +228,8 @@ libjxl = ["--enable-libjxl"]
 # --- static libraries provided by MSYS2 packages ---
 gmp = ["--enable-gmp"]
 librtmp = ["--enable-librtmp"]
+"svt-hevc" = ["--enable-libsvthevc"]
+vvdec = ["--enable-libvvdec"]
 lcms2 = ["--enable-lcms2"]
 snappy = ["--enable-libsnappy"]
 fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
@@ -266,3 +274,15 @@ cairo = ["--enable-cairo", "--extra-cflags=-DCAIRO_WIN32_STATIC_BUILD", "--extra
 frei0r = ["--enable-frei0r"]
 vapoursynth = ["--enable-vapoursynth"]
 "cuda-llvm" = ["--enable-cuda-llvm"]
+
+
+# Libraries official FFmpeg has no wrapper for: their projects publish a patch that adds one (the
+# same patches media-autobuild_suite applies). A patch that stops applying fails the FFmpeg build;
+# disable the library (disabled_deps) until its patch is updated.
+[build.dep_pre_configure]
+"svt-hevc" = [
+    'curl -fsSL --retry 3 -o "{build}/svt-hevc.patch" "https://raw.githubusercontent.com/1480c1/SVT-HEVC/master/ffmpeg_plugin/master-0001-lavc-svt_hevc-add-libsvt-hevc-encoder-wrapper.patch" && git -C "{src}" apply "{build}/svt-hevc.patch"',
+]
+vvdec = [
+    'curl -fsSL --retry 3 -o "{build}/vvdec.patch" "https://raw.githubusercontent.com/wiki/fraunhoferhhi/vvdec/data/patch/v9-libvvdec.patch" && git -C "{src}" apply "{build}/vvdec.patch"',
+]

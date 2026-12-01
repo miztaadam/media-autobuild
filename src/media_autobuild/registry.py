@@ -76,6 +76,15 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
             elif isinstance(flags, str):
                 dep_flags[str(dep_name)] = (flags,)
 
+    dep_pre_raw = build_raw.get("dep_pre_configure", {})
+    dep_pre_configure: dict[str, tuple[str, ...]] = {}
+    if isinstance(dep_pre_raw, dict):
+        for dep_name, cmds in dep_pre_raw.items():
+            if isinstance(cmds, list):
+                dep_pre_configure[str(dep_name)] = tuple(str(c) for c in cmds)
+            elif isinstance(cmds, str):
+                dep_pre_configure[str(dep_name)] = (cmds,)
+
     env_raw = build_raw.get("env", {})
     env = {str(k): str(v) for k, v in env_raw.items()} if isinstance(env_raw, dict) else {}
 
@@ -129,6 +138,7 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
         out_of_tree=bool(build_raw.get("out_of_tree", True)),
         files=files,
         dep_flags=dep_flags,
+        dep_pre_configure=dep_pre_configure,
         gpl_flags=_tup(build_raw.get("gpl_flags")),
         nonfree_flags=_tup(build_raw.get("nonfree_flags")),
         static_flags=_tup(build_raw.get("static_flags")),

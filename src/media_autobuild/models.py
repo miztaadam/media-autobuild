@@ -103,6 +103,9 @@ class BuildSpec:
     files: dict[str, str] = field(default_factory=dict)
     # Map from optional dependency name -> extra configure/cmake/meson flags injected when active.
     dep_flags: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # Map from optional dependency name -> extra commands run after pre_configure when it is active
+    # (e.g. applying the source patch a library needs).
+    dep_pre_configure: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Extra flags injected when license tier is gpl or nonfree (used by ffmpeg/mpv).
     gpl_flags: tuple[str, ...] = ()
     nonfree_flags: tuple[str, ...] = ()
