@@ -23,6 +23,7 @@ class SourceFetcher:
 
     # A full build clones dozens of upstream repositories; a single dropped connection must not
     # fail a recipe, so network operations are retried with a growing pause in between.
+    # After the last attempt a recipe's ``source.mirrors`` are tried the same way.
     NETWORK_ATTEMPTS = 3
     NETWORK_RETRY_DELAY_SEC = 5.0
 
@@ -80,8 +81,17 @@ class SourceFetcher:
                     cmd.extend(["--depth", "1", "--branch", spec.ref])
             if spec.submodules:
                 cmd.append("--recurse-submodules")
-            cmd.extend([spec.url, str(dest)])
-            self._run_network(cmd, recipe.name, cleanup=dest)
+            failures: list[str] = []
+            for url in (spec.url, *spec.mirrors):
+                try:
+                    self._run_network([*cmd, url, str(dest)], recipe.name, cleanup=dest)
+                    break
+                except FetchError as exc:
+                    failures.append(str(exc))
+                    if dest.exists():
+                        shutil.rmtree(dest, ignore_errors=True)
+            else:
+                raise FetchError("\n".join(failures))
             if pinned_commit:
                 self._run([git, "-C", str(dest), "checkout", pinned_commit], recipe.name)
         elif pinned_commit:

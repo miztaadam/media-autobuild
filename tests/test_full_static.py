@@ -166,6 +166,87 @@ def test_git_clone_gives_up_after_the_last_attempt(tmp_path: Path, monkeypatch) 
     assert len(attempts) == SourceFetcher.NETWORK_ATTEMPTS
 
 
+def test_git_clone_falls_back_to_a_mirror(tmp_path: Path, monkeypatch) -> None:
+    import subprocess
+
+    import media_autobuild.fetcher as fetcher_mod
+
+    recipe = parse_recipe_dict(
+        {
+            "recipe": {"name": "demo-src", "homepage": "https://example.org/"},
+            "source": {
+                "type": "git",
+                "url": "https://primary.example.org/demo.git",
+                "mirrors": ["https://mirror.example.org/demo.git"],
+            },
+            "build": {"system": "cmake"},
+        }
+    )
+    assert recipe.source.mirrors == ("https://mirror.example.org/demo.git",)
+    cloned_from: list[str] = []
+
+    def fake_run(cmd, capture_output=True, text=True):
+        if "clone" in cmd:
+            url, dest = cmd[-2], Path(cmd[-1])
+            cloned_from.append(url)
+            if "primary" in url:
+                return subprocess.CompletedProcess(cmd, 128, stdout="", stderr="The requested URL returned error: 502")
+            (dest / ".git").mkdir(parents=True)
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="feedc0de\n", stderr="")
+
+    monkeypatch.setattr(fetcher_mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(fetcher_mod.shutil, "which", lambda _name: "git")
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda _secs: None)
+
+    _src, rev = SourceFetcher(tmp_path / "src").fetch(recipe)
+    assert rev == "feedc0de"
+    # every attempt at the primary is used up before the mirror is tried
+    assert cloned_from == ["https://primary.example.org/demo.git"] * SourceFetcher.NETWORK_ATTEMPTS + [
+        "https://mirror.example.org/demo.git"
+    ]
+
+
+def test_recipes_with_flaky_upstream_hosts_declare_mirrors() -> None:
+    reg = RecipeRegistry.load_default()
+    for name in ("opus", "vorbis", "flac", "dav1d", "libplacebo", "ffmpeg", "freetype", "vpx", "webp"):
+        mirrors = reg.get(name).source.mirrors
+        assert mirrors and all(m.startswith("https://") for m in mirrors), name
+    with pytest.raises(RecipeError):
+        parse_recipe_dict(
+            {
+                "recipe": {"name": "x"},
+                "source": {"type": "git", "url": "https://example.org/x.git", "mirrors": "not-a-list"},
+                "build": {"system": "cmake"},
+            }
+        )
+
+
+def test_lockfile_resolution_falls_back_to_a_mirror(monkeypatch) -> None:
+    import media_autobuild.lock as lock_mod
+
+    recipe = parse_recipe_dict(
+        {
+            "recipe": {"name": "demo-src", "homepage": "https://example.org/"},
+            "source": {
+                "type": "git",
+                "url": "https://primary.example.org/demo.git",
+                "mirrors": ["https://mirror.example.org/demo.git"],
+            },
+            "build": {"system": "cmake"},
+        }
+    )
+
+    def fake_resolve(url: str, ref: str = "HEAD") -> str:
+        if "primary" in url:
+            raise lock_mod.LockError("502")
+        return "0123456789abcdef"
+
+    monkeypatch.setattr(lock_mod, "resolve_remote_commit", fake_resolve)
+    lock = lock_mod.generate_lockfile([recipe])
+    assert lock.commit_map() == {"demo-src": "0123456789abcdef"}
+
+
 # --------------------------------------------------------------------------------------
 # FFmpeg configure line for a fully static build
 # --------------------------------------------------------------------------------------

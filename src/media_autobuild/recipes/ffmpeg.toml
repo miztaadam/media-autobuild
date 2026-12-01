@@ -11,6 +11,7 @@ produces = ["bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/ffplay.exe", "lib/pkgconfi
 [source]
 type = "git"
 url = "https://git.ffmpeg.org/ffmpeg.git"
+mirrors = ["https://github.com/FFmpeg/FFmpeg.git"]
 ref = "HEAD"
 
 [dependencies]

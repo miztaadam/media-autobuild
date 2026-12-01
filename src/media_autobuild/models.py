@@ -79,6 +79,8 @@ class SourceSpec:
     subdir: str = ""
     shallow: bool = True
     submodules: bool = False
+    # Alternative clone URLs of the same repository, tried in order when ``url`` cannot be reached.
+    mirrors: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -10,6 +10,7 @@ produces = ["lib/libplacebo.a", "lib/pkgconfig/libplacebo.pc"]
 [source]
 type = "git"
 url = "https://code.videolan.org/videolan/libplacebo.git"
+mirrors = ["https://github.com/haasn/libplacebo.git"]
 ref = "HEAD"
 shallow = false
 submodules = true

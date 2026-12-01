@@ -44,6 +44,10 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     if not source_url and source_type != "pacman":
         raise RecipeError(f"{name}: source.url is required")
 
+    mirrors_raw = source_raw.get("mirrors", [])
+    if not isinstance(mirrors_raw, list):
+        raise RecipeError(f"{name}: source.mirrors must be a list of URLs")
+
     source = SourceSpec(
         type=source_type,  # type: ignore[arg-type]
         url=source_url,
@@ -52,6 +56,7 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
         subdir=str(source_raw.get("subdir", "")),
         shallow=bool(source_raw.get("shallow", True)),
         submodules=bool(source_raw.get("submodules", False)),
+        mirrors=tuple(str(m).strip() for m in mirrors_raw if str(m).strip()),
     )
 
     build_system = str(build_raw.get("system", "")).strip()

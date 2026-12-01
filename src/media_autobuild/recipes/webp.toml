@@ -10,6 +10,7 @@ produces = ["lib/libwebp.a", "lib/pkgconfig/libwebp.pc"]
 [source]
 type = "git"
 url = "https://chromium.googlesource.com/webm/libwebp"
+mirrors = ["https://github.com/webmproject/libwebp.git"]
 ref = "HEAD"
 
 [dependencies]
