@@ -116,6 +116,8 @@ FFmpeg features that are deliberately not enabled:
 | `lv2`, `libjack`, `libopencv`, `libonnxruntime` | MSYS2 ships these as DLLs only, so they cannot be part of a static binary. |
 | `libtensorflow`, `libopenvino`, `libtorch` | Not packaged for MSYS2. |
 | `decklink`, `libklvanc` | Need the proprietary Blackmagic SDK / are Linux-only. |
+| `libxevdb`, `libxeveb` | Baseline-profile variants of `libxevd` / `libxeve`; FFmpeg refuses both variants together. |
+| `libmpeghdec` | Nonfree Fraunhofer MPEG-H decoder without an MSYS2 package; no recipe yet. |
 
 ## Built-in Profiles
 
