@@ -16,7 +16,9 @@ shallow = false
 submodules = true
 
 [dependencies]
-required = []
+# vulkan: the Vulkan headers and loader; static builds link its lazily bound loader, which keeps
+# vulkan-1.dll out of the import table.
+required = ["vulkan"]
 optional = []
 pacman = [
     "{mingw_prefix}-shaderc",
@@ -44,6 +46,7 @@ pre_configure = [
 ]
 meson_flags = [
     "-Dvulkan=enabled",
+    "-Dvk-proc-addr=enabled",
     "-Dd3d11=enabled",
     "-Dopengl=enabled",
     "-Dshaderc=enabled",
@@ -59,10 +62,8 @@ meson_flags = [
 ]
 # libdovi stays off: it is a Rust static library, and a second one next to rav1e makes the final
 # link fail with duplicate Rust runtime symbols (rust_eh_personality).
-# A static libplacebo must not pull in the Vulkan loader (vulkan-1.dll): FFmpeg hands it the
-# loader entry point it resolved at runtime instead.
-static_flags = ["-Dvk-proc-addr=disabled"]
-shared_flags = ["-Dvk-proc-addr=enabled"]
+# vk-proc-addr: libplacebo links vkGetInstanceProcAddr, so it can create a Vulkan device on its own
+# (FFmpeg's libplacebo filter without -init_hw_device, mpv's --gpu-api=vulkan).
 
 [build.pc_fixups]
 "libplacebo.pc" = ["-lstdc++", "-lshlwapi", "-lversion"]

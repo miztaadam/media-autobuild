@@ -303,13 +303,10 @@ def test_shared_ffmpeg_configure_line_has_no_static_link_flags(tmp_path: Path) -
     assert "-static-libgcc" not in line
 
 
-def test_static_build_keeps_the_vulkan_loader_out(tmp_path: Path) -> None:
+def test_static_libplacebo_uses_complete_static_shaderc_and_spirv_cross(tmp_path: Path) -> None:
     reg = RecipeRegistry.load_default()
     static = _engine(tmp_path, "full")
-    shared = _engine(tmp_path, "full", static=False)
-
     placebo_static = "\n".join(static.render_commands(reg.get("libplacebo"), Path("s"), Path("b"), []))
-    assert "-Dvk-proc-addr=disabled" in placebo_static
     # Static override .pc files: Meson asks for "shaderc_combined" when linking statically, and
     # MSYS2's own copy of it lacks glslang / SPIRV-Tools.
     prefix = win_to_msys_path(static.prefix_dir)
@@ -318,15 +315,118 @@ def test_static_build_keeps_the_vulkan_loader_out(tmp_path: Path) -> None:
     assert "lib/pkgconfig/spirv-cross-c-shared.pc" in placebo_static
     # spirv-cross-c must precede the archives it depends on (GNU ld resolves left to right).
     assert placebo_static.index("-lspirv-cross-c ") < placebo_static.index("-lspirv-cross-core")
-    assert "libvulkan-1" not in placebo_static
 
-    placebo_shared = "\n".join(shared.render_commands(reg.get("libplacebo"), Path("s"), Path("b"), []))
-    assert "-Dvk-proc-addr=enabled" in placebo_shared
 
+def test_static_builds_bind_the_vulkan_loader_lazily(tmp_path: Path) -> None:
+    reg = RecipeRegistry.load_default()
+    static = _engine(tmp_path, "full")
+    shared = _engine(tmp_path, "full", static=False)
+    prefix = win_to_msys_path(static.prefix_dir)
+    vulkan = reg.get("vulkan")
+
+    # Static: the vulkan recipe builds a stand-in for the loader's import library plus a vulkan.pc
+    # that pkg-config finds before MSYS2's, so nothing ends up importing vulkan-1.dll.
+    vulkan_static = "\n".join(static.render_commands(vulkan, Path("s"), Path("b"), []))
+    assert 'nm -g "/ucrt64/lib/libvulkan-1.dll.a"' in vulkan_static
+    assert f'ar rcs "{prefix}/lib/libvulkan-1.a" vulkan_lazy.o vulkan_thunks.o' in vulkan_static
+    assert f'> "{prefix}/lib/pkgconfig/vulkan.pc"' in vulkan_static
+    assert "Libs: -L\\${libdir} -lvulkan-1" in vulkan_static
+    assert "{mingw_prefix}-vulkan-loader" in vulkan.pacman_deps
+
+    lazy_c, thunks = vulkan.build.files["vulkan_lazy.c"], vulkan.build.files["vulkan_thunks.S"]
+    # Same search path as FFmpeg's own dlopen() of the loader: program directory, then System32.
+    assert 'LoadLibraryExW(L"vulkan-1.dll", NULL,' in lazy_c
+    assert "LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32" in lazy_c
+    assert "VK_ERROR_INCOMPATIBLE_DRIVER" in lazy_c
+    assert "call    mab_vulkan_bind" in thunks and "mab_vulkan_bind(const char *name" in lazy_c
+    assert '#include "vulkan_names.inc"' in thunks
+
+    # Shared builds use MSYS2's own loader and drop a stand-in left over from a static build.
+    vulkan_shared = shared.render_commands(vulkan, Path("s"), Path("b"), [])
+    assert vulkan_shared[0].lstrip().startswith('if [ "shared" = "static" ]')
+    assert f'rm -f "{win_to_msys_path(shared.prefix_dir)}/lib/pkgconfig/vulkan.pc"' in vulkan_shared[-1]
+
+    # libplacebo links the loader in both linkages (it can then create a Vulkan device by itself,
+    # which FFmpeg's libplacebo filter and mpv rely on), and mpv keeps its Vulkan backend.
+    assert "vulkan" in reg.get("libplacebo").deps and "vulkan" in reg.get("mpv").deps
+    for engine in (static, shared):
+        placebo = "\n".join(engine.render_commands(reg.get("libplacebo"), Path("s"), Path("b"), []))
+        assert "-Dvk-proc-addr=enabled" in placebo and "-Dvk-proc-addr=disabled" not in placebo
+        mpv = "\n".join(engine.render_commands(reg.get("mpv"), Path("s"), Path("b"), []))
+        assert "-Dvulkan=enabled" in mpv and "-Dvulkan=disabled" not in mpv
     mpv_static = "\n".join(static.render_commands(reg.get("mpv"), Path("s"), Path("b"), []))
-    assert "-Dvulkan=disabled" in mpv_static
-    mpv_shared = "\n".join(shared.render_commands(reg.get("mpv"), Path("s"), Path("b"), []))
-    assert "-Dvulkan=enabled" in mpv_shared
+    assert "-Dvapoursynth=disabled" in mpv_static and "-Dlibavdevice=disabled" in mpv_static
+
+
+def test_libplacebo_alone_still_gets_ffmpeg_vulkan_support(tmp_path: Path) -> None:
+    # FFmpeg's libplacebo filter depends on its Vulkan support; with --disable-autodetect that
+    # has to be switched on even when the user picked libplacebo but not the vulkan recipe.
+    engine = _engine(tmp_path, "lgpl")
+    plan = DependencyGraph(RecipeRegistry.load_default()).resolve(
+        ["ffmpeg"], enabled_optional=["libplacebo"], license_tier=LicenseTier.LGPL
+    )
+    assert "vulkan" in plan.order and plan.order.index("vulkan") < plan.order.index("libplacebo")
+    active = plan.active_deps_for("ffmpeg")
+    assert "libplacebo" in active and "vulkan" not in active
+    line = next(c for c in engine.render_commands(plan.recipes["ffmpeg"], Path("s"), Path("b"), active) if "/configure" in c)
+    assert "--enable-libplacebo" in line and "--enable-vulkan" in line
+
+
+# --------------------------------------------------------------------------------------
+# Inline recipe files ([build.files])
+# --------------------------------------------------------------------------------------
+
+
+def _recipe_with_files(files: object) -> Recipe:
+    return parse_recipe_dict(
+        {
+            "recipe": {"name": "demo-files", "homepage": "https://example.org/"},
+            "dependencies": {"pacman": ["{mingw_prefix}-demo"]},
+            "build": {"system": "pacman", "post_install": ['cc -c "{build}/helper.c"'], "files": files},
+        }
+    )
+
+
+def test_recipe_files_are_written_verbatim_before_the_first_command(tmp_path: Path) -> None:
+    source = "int main(void)\n{\n    return 0; /* {not a placeholder} */\n}\n"
+    recipe = _recipe_with_files({"helper.c": source, "sub/fix.patch": "--- a\n+++ b\n"})
+    engine = _engine(tmp_path)
+    build_dir = engine.builds_dir / recipe.name
+    seen: list[tuple[str, bytes]] = []
+
+    def fake_run_bash(cmd, **_kwargs):
+        seen.append((cmd, (build_dir / "helper.c").read_bytes()))
+
+    engine.msys2.run_bash = fake_run_bash  # type: ignore[method-assign]
+    result = engine._build_one(recipe, [], force=True, dry_run=False)
+    assert result.status is BuildStatus.BUILT, result.message
+    # Present when the hook ran, byte for byte (no placeholder substitution, LF line endings).
+    assert [cmd for cmd, _ in seen] == [f'cc -c "{win_to_msys_path(build_dir)}/helper.c"']
+    assert seen[0][1] == source.encode()
+    assert (build_dir / "sub" / "fix.patch").read_bytes() == b"--- a\n+++ b\n"
+
+
+def test_recipe_files_are_part_of_the_fingerprint(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    one, two = _recipe_with_files({"helper.c": "int a;\n"}), _recipe_with_files({"helper.c": "int b;\n"})
+    plain = _recipe_with_files({})
+    fingerprints = {
+        engine.compute_recipe_fingerprint(r, "rev", [], ["cmd"]) for r in (one, two, plain)
+    }
+    assert len(fingerprints) == 3
+
+
+@pytest.mark.parametrize("name", ["/etc/passwd", "../outside.c", "sub/../../x", "C:/x.c", "sub\\x.c", ""])
+def test_recipe_file_names_must_stay_inside_the_build_directory(name: str) -> None:
+    with pytest.raises(RecipeError):
+        _recipe_with_files({name: "x"})
+
+
+def test_recipe_files_must_be_a_table_of_strings() -> None:
+    with pytest.raises(RecipeError):
+        _recipe_with_files(["helper.c"])
+    with pytest.raises(RecipeError):
+        _recipe_with_files({"helper.c": 1})
 
 
 def test_install_layout_is_pinned_to_lib(tmp_path: Path) -> None:

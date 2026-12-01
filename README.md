@@ -18,7 +18,7 @@ linked statically.
 - **Incremental builds** — SHA-256 build fingerprinting (source revision + toolchain + flags + dependency hashes) skips unchanged recipes automatically.
 - **Keep-going builds** — `build --keep-going` reports every failing recipe in one run and still builds everything that does not strictly need the failed ones.
 - **Interactive wizard & presets** — guided setup with 6 built-in profiles and live DAG plan preview.
-- **Custom recipe overlays** — drop your own `*.toml` recipes into `--recipes-dir` to add or override any library.
+- **Custom recipe overlays** — drop your own `*.toml` recipes into `--recipes-dir` to add or override any library; a recipe can carry small helper files (a patch, a source file) inline in `[build.files]`.
 
 ## Quick Start
 
@@ -101,10 +101,12 @@ media-autobuild package --profile ffmpeg-full --strict
   `--enable-*` feature, or when a static binary imports any DLL that is not part of Windows itself.
 - Hardware acceleration is compiled in but loaded at run time (NVENC/NVDEC/CUVID, AMF, QSV via libvpl, D3D11VA,
   D3D12VA, DXVA2, VA-API, Vulkan, OpenCL): the binary starts on machines without the matching driver.
-- In static builds libplacebo is built without Vulkan loader linkage (FFmpeg passes it the loader it opened at
-  run time), so nothing needs `vulkan-1.dll` at start-up. For the same reason a static mpv is built without its
-  Vulkan backend, and also without the VapourSynth bridge (needs the Python DLL) and libavdevice inputs; it
-  keeps Direct3D 11 and OpenGL.
+- Vulkan stays optional at run time as well: static builds link a small stand-in for the Vulkan loader
+  (`libvulkan-1.a`, built by the `vulkan` recipe) whose functions look themselves up in the system's
+  `vulkan-1.dll` the first time they are called. Nothing imports the DLL, so the programs start on machines
+  without a Vulkan runtime; where one is installed, FFmpeg's `libplacebo` filter and mpv's `--gpu-api=vulkan`
+  use it. Without one they report that no Vulkan driver is available.
+- A static mpv is built without the VapourSynth bridge (it needs the Python DLL) and without libavdevice inputs.
 
 FFmpeg features that are deliberately not enabled:
 
@@ -124,10 +126,10 @@ FFmpeg features that are deliberately not enabled:
 | Profile | License | Targets | Recipes | Description |
 | --- | --- | --- | --- | --- |
 | `minimal` | `gpl` | `ffmpeg` | 6 | Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs |
-| `standard` | `gpl` | `ffmpeg`, `mpv` | 19 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
+| `standard` | `gpl` | `ffmpeg`, `mpv` | 20 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
 | `full` | `nonfree` | `ffmpeg`, `mpv` | 101 | Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac |
 | `streaming` | `nonfree` | `ffmpeg` | 10 | FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking |
-| `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 19 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
+| `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 20 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
 | `ffmpeg-full` | `gpl` | `ffmpeg` | 99 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
 
 `full` and `ffmpeg-full` set `all_optional = true`, i.e. every library the license ceiling allows; the other
@@ -176,7 +178,7 @@ profiles list their libraries explicitly. Individual libraries can always be dro
 | `rabbitmq-c` | network | cmake | MIT | `--enable-librabbitmq` |
 | `srt` | network | cmake | MPL-2.0 | `--enable-libsrt` |
 | `zeromq` | network | cmake | MPL-2.0 | `--enable-libzmq` |
-| `libplacebo` | rendering | meson | LGPL-2.1-or-later | `--enable-libplacebo` |
+| `libplacebo` | rendering | meson | LGPL-2.1-or-later | `--enable-libplacebo` `--enable-vulkan` |
 | `aribcaption` | subtitles | cmake | MIT | `--enable-libaribcaption` |
 | `freetype` | subtitles | meson | FTL | `--enable-libfreetype` |
 | `harfbuzz` | subtitles | meson | MIT | `--enable-libharfbuzz` |
@@ -230,7 +232,7 @@ in `--recipes-dir` overrides them.
 | `cuda-llvm` | hwaccel | clang | Apache-2.0 | `--enable-cuda-llvm` |
 | `libva` | hwaccel | libva | MIT | `--enable-vaapi` |
 | `libvpl` | hwaccel | libvpl | MIT | `--enable-libvpl` |
-| `vulkan` | hwaccel | vulkan-headers, spirv-headers, shaderc | Apache-2.0 | `--enable-vulkan` |
+| `vulkan` | hwaccel | vulkan-headers, vulkan-loader, spirv-headers, shaderc | Apache-2.0 | `--enable-vulkan` |
 | `lcms2` | image-codec | lcms2 | MIT | `--enable-lcms2` |
 | `openjpeg` | image-codec | openjpeg2 | BSD-2-Clause | `--enable-libopenjpeg` |
 | `libbluray` | input | libbluray, libxml2, gettext-runtime, libiconv | LGPL-2.1-or-later | `--enable-libbluray` |
@@ -260,6 +262,8 @@ py -m pytest
 
 The **Full MSYS2 Build** GitHub Actions workflow builds a profile end to end on Windows, runs
 `package --strict`, and then encodes test clips with the produced `ffmpeg.exe` using only `System32` on `PATH`.
+It also exercises Vulkan both ways: as the runner is (no Vulkan runtime: the programs have to say so and carry
+on) and with a loader DLL plus Mesa's software driver registered (Vulkan has to work).
 
 ## License
 

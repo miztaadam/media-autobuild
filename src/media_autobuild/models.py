@@ -98,6 +98,9 @@ class BuildSpec:
     custom_commands: tuple[str, ...] = ()
     env: dict[str, str] = field(default_factory=dict)
     out_of_tree: bool = True
+    # Small auxiliary files (a patch, a helper source file) written verbatim into the recipe's
+    # build directory before its first command runs; commands reach them as "{build}/<name>".
+    files: dict[str, str] = field(default_factory=dict)
     # Map from optional dependency name -> extra configure/cmake/meson flags injected when active.
     dep_flags: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Extra flags injected when license tier is gpl or nonfree (used by ffmpeg/mpv).

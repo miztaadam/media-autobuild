@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke-test a built ffmpeg executable.
+"""Smoke-test a built ffmpeg executable (and, optionally, mpv's Vulkan start-up).
 
 Every external encoder, filter and muxer from the tables below that the build contains is run on
 a second of synthetic input; which ones exist depends on the profile that was built, so missing
@@ -7,7 +7,14 @@ components are skipped, not failed. On Windows the binary is started with nothin
 Windows system directories on PATH, which proves it does not need MSYS2 (or any DLL shipped next
 to it) to run.
 
-Usage: ffmpeg_smoke.py path/to/ffmpeg.exe [--require NAME ...]
+Vulkan is optional at run time: a static build opens vulkan-1.dll on first use. The Vulkan checks
+therefore pass when rendering works and also when the machine has no Vulkan device and the
+program says so; a crash, or a build whose libplacebo cannot reach the loader at all, fails.
+With --vulkan-runtime the checks run a second time on copies of the programs that have the given
+vulkan-1.dll next to them, and then Vulkan has to work (register a driver first).
+
+Usage: ffmpeg_smoke.py path/to/ffmpeg.exe [--require NAME ...] [--mpv path/to/mpv.com]
+                       [--vulkan-runtime path/to/vulkan-1.dll]
 """
 
 from __future__ import annotations
@@ -15,6 +22,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,6 +79,19 @@ FILTERS: dict[str, tuple[list[str], str, str]] = {
 }
 
 
+# libplacebo's message when it was built without loader linkage and the caller passed no loader.
+NO_LOADER_LINKAGE = "built without linking against this function"
+
+
+def crashed(returncode: int) -> bool:
+    """True for the exit code of a process that died (access violation, abort, signal...)."""
+    if returncode < 0:  # POSIX: killed by a signal
+        return True
+    code = returncode & 0xFFFFFFFF
+    # NTSTATUS errors, an uncaught C++ exception, a breakpoint trap, abort()
+    return 0xC0000000 <= code <= 0xC0FFFFFF or code in (0xE06D7363, 0x80000003, 3)
+
+
 def minimal_env() -> dict[str, str]:
     """Environment for the binary under test: on Windows only the system directories on PATH."""
     if os.name != "nt":
@@ -115,6 +136,38 @@ class Runner:
         print(f"  {'ok  ' if ok else 'FAIL'} {label}", flush=True)
         return ok
 
+    def record(self, label: str, ok: bool, started: float, detail: str = "", note: str = "") -> bool:
+        self.results.append((label, ok, time.monotonic() - started, detail))
+        print(f"  {'ok  ' if ok else 'FAIL'} {label}{f' ({note})' if ok and note else ''}", flush=True)
+        return ok
+
+    def check_vulkan(self, label: str, argv: list[str], *, must_work: bool, expect: str = "") -> bool:
+        """Run a command that needs a Vulkan device.
+
+        It works when it exits with 0 (and prints ``expect``, if given). Unless ``must_work``, it
+        may instead report, without crashing, that this machine has no usable Vulkan device.
+        """
+        started = time.monotonic()
+        try:
+            proc = subprocess.run(
+                argv, cwd=self.workdir, env=self.env, capture_output=True, text=True, errors="replace", timeout=900
+            )
+        except subprocess.TimeoutExpired:
+            return self.record(label, False, started, "timed out")
+        output = (proc.stdout + proc.stderr).strip()
+        lines = output.splitlines()
+        # The line that says what went wrong: the first one about Vulkan, else the last one.
+        last = next((ln for ln in lines if re.search(r"vulkan|VK_|device", ln, re.IGNORECASE)), lines[-1] if lines else "")
+        if proc.returncode == 0 and (not expect or expect in output):
+            return self.record(label, True, started)
+        if crashed(proc.returncode):
+            return self.record(label, False, started, f"crashed (exit code {proc.returncode:#x}): {last}")
+        if NO_LOADER_LINKAGE in output:
+            return self.record(label, False, started, "libplacebo was built without Vulkan loader linkage")
+        if must_work:
+            return self.record(label, False, started, f"exit code {proc.returncode}: {last}")
+        return self.record(label, True, started, note=f"no usable Vulkan device here: {last}")
+
     def listing(self, flag: str) -> str:
         proc = self.call([flag])
         if proc.returncode != 0:
@@ -136,11 +189,19 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME",
         help="encoders / filters / muxers that must be present (a missing one is a failure)",
     )
+    parser.add_argument("--mpv", type=Path, help="mpv executable (mpv.com on Windows) for the Vulkan start-up check")
+    parser.add_argument(
+        "--vulkan-runtime",
+        type=Path,
+        metavar="DLL",
+        help="a vulkan-1.dll to put next to copies of the programs; Vulkan rendering must then work",
+    )
     args = parser.parse_args(argv)
     ffmpeg = args.ffmpeg.resolve()
-    if not ffmpeg.is_file():
-        print(f"error: {ffmpeg} does not exist", file=sys.stderr)
-        return 2
+    for path in (ffmpeg, args.mpv, args.vulkan_runtime):
+        if path is not None and not path.is_file():
+            print(f"error: {path} does not exist", file=sys.stderr)
+            return 2
 
     with tempfile.TemporaryDirectory(prefix="ffsmoke-") as tmp:
         run = Runner(ffmpeg, Path(tmp))
@@ -190,6 +251,45 @@ def main(argv: list[str] | None = None) -> int:
         if acodec in audio and "matroska" in muxers:
             if run.check(f"write mkv ({acodec})", [*AUDIO_SRC, "-c:a", acodec, "out.mkv"], "out.mkv"):
                 run.check("read mkv back", ["-i", "out.mkv", "-f", "null", "-"])
+
+        placebo = [*VIDEO_SRC, "-vf", "libplacebo=w=160:h=120", "-frames:v", "3", "-f", "null", "-"]
+
+        def vulkan_checks(ffmpeg_exe: Path, mpv_exe: Path | None, *, driver: bool) -> None:
+            base = [str(ffmpeg_exe), "-hide_banner", "-nostdin", "-loglevel", "error"]
+            if "libplacebo" in filters:
+                # FFmpeg opens the loader itself and hands libplacebo its device; any driver will do.
+                run.check_vulkan(
+                    "filter libplacebo on FFmpeg's Vulkan device",
+                    [*base, "-init_hw_device", "vulkan=vk", "-filter_hw_device", "vk", *placebo],
+                    must_work=driver,
+                )
+                # libplacebo reaches the loader on its own (the lazily bound one in a static
+                # build). It only picks real GPUs, so a software driver ends in "no suitable device".
+                run.check_vulkan("filter libplacebo on its own Vulkan device", [*base, *placebo], must_work=False)
+            if mpv_exe is not None:
+                # mpv lists the devices through loader functions it calls by name.
+                run.check_vulkan(
+                    "mpv --vulkan-device=help",
+                    [str(mpv_exe), "--no-config", "--vulkan-device=help"],
+                    must_work=driver,
+                    expect="Available vulkan devices",
+                )
+
+        mpv = args.mpv.resolve() if args.mpv else None
+        print("Vulkan (system runtime, if any):")
+        vulkan_checks(ffmpeg, mpv, driver=False)
+        if args.vulkan_runtime:
+            print(f"Vulkan (through {args.vulkan_runtime}):")
+            side = Path(tmp) / "vulkan-runtime"
+            side.mkdir()
+            shutil.copy2(args.vulkan_runtime, side / "vulkan-1.dll")
+            shutil.copy2(ffmpeg, side / ffmpeg.name)
+            if mpv:
+                # mpv.com is a console front end that starts the mpv.exe next to it.
+                for exe in {mpv, mpv.with_suffix(".exe")}:
+                    if exe.is_file():
+                        shutil.copy2(exe, side / exe.name)
+            vulkan_checks(side / ffmpeg.name, side / mpv.name if mpv else None, driver=True)
 
         failed = [r for r in run.results if not r[1]]
         print(f"\n{len(run.results) - len(failed)} of {len(run.results)} checks passed.")

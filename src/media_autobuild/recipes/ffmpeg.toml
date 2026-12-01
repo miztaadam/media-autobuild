@@ -178,7 +178,9 @@ webp = ["--enable-libwebp"]
 freetype = ["--enable-libfreetype"]
 harfbuzz = ["--enable-libharfbuzz"]
 libass = ["--enable-libass"]
-libplacebo = ["--enable-libplacebo"]
+# FFmpeg's libplacebo filter is built on its Vulkan support, so libplacebo switches that on too
+# (the vulkan recipe is one of libplacebo's requirements).
+libplacebo = ["--enable-libplacebo", "--enable-vulkan"]
 zimg = ["--enable-libzimg"]
 soxr = ["--enable-libsoxr"]
 vidstab = ["--enable-libvidstab"]

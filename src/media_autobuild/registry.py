@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import tomllib
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterator
 
 from media_autobuild.models import BuildSpec, BuildSystem, Recipe, SourceSpec
@@ -100,6 +100,21 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
             if isinstance(mapping, dict):
                 pc_replacements[str(pc_name)] = {str(k): str(v) for k, v in mapping.items()}
 
+    files_raw = build_raw.get("files", {})
+    if not isinstance(files_raw, dict):
+        raise RecipeError(f"{name}: build.files must be a table of file name -> content")
+    files: dict[str, str] = {}
+    for file_name, content in files_raw.items():
+        rel = PurePosixPath(str(file_name))
+        # The files land in the recipe's own build directory, never anywhere else.
+        if rel.is_absolute() or not rel.parts or ".." in rel.parts or "\\" in str(file_name) or ":" in str(file_name):
+            raise RecipeError(
+                f"{name}: build.files name '{file_name}' must be a relative path inside the build directory"
+            )
+        if not isinstance(content, str):
+            raise RecipeError(f"{name}: build.files.'{file_name}' must be a string")
+        files[str(file_name)] = content
+
     build = BuildSpec(
         system=build_system,  # type: ignore[arg-type]
         configure_flags=_tup(build_raw.get("configure_flags")),
@@ -112,6 +127,7 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
         custom_commands=_tup(build_raw.get("custom_commands")),
         env=env,
         out_of_tree=bool(build_raw.get("out_of_tree", True)),
+        files=files,
         dep_flags=dep_flags,
         gpl_flags=_tup(build_raw.get("gpl_flags")),
         nonfree_flags=_tup(build_raw.get("nonfree_flags")),

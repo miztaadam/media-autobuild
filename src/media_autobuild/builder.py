@@ -271,21 +271,34 @@ class BuildEngine:
         commands: list[str],
     ) -> str:
         dep_fingerprints = {d: self.state.get_fingerprint(d) for d in sorted(active_deps)}
-        return BuildState.compute_fingerprint(
-            {
-                "name": recipe.name,
-                "version": recipe.version,
-                "source_rev": source_rev,
-                "toolchain": self.config.toolchain.value,
-                "license": self.config.license.value,
-                "static_libs": self.config.static_libs,
-                "cflags": self.config.cflags,
-                "cxxflags": self.config.cxxflags,
-                "ldflags": self.config.ldflags,
-                "commands": commands,
-                "deps": dep_fingerprints,
-            }
-        )
+        data: dict[str, object] = {
+            "name": recipe.name,
+            "version": recipe.version,
+            "source_rev": source_rev,
+            "toolchain": self.config.toolchain.value,
+            "license": self.config.license.value,
+            "static_libs": self.config.static_libs,
+            "cflags": self.config.cflags,
+            "cxxflags": self.config.cxxflags,
+            "ldflags": self.config.ldflags,
+            "commands": commands,
+            "deps": dep_fingerprints,
+        }
+        # Only recipes that ship files get the extra key, so every other fingerprint stays as it was.
+        if recipe.build.files:
+            data["files"] = recipe.build.files
+        return BuildState.compute_fingerprint(data)
+
+    @staticmethod
+    def write_recipe_files(recipe: Recipe, build_dir: Path) -> list[Path]:
+        """Write a recipe's inline ``[build.files]`` into its build directory (LF line endings)."""
+        written: list[Path] = []
+        for rel_name, content in recipe.build.files.items():
+            target = build_dir / rel_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8", newline="\n")
+            written.append(target)
+        return written
 
     def build_plan(
         self,
@@ -443,6 +456,7 @@ class BuildEngine:
                 if build_dir.exists():
                     shutil.rmtree(build_dir)
                 build_dir.mkdir(parents=True, exist_ok=True)
+            self.write_recipe_files(recipe, build_dir)
 
             if log_path.exists():
                 log_path.unlink()

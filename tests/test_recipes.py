@@ -83,13 +83,19 @@ def test_ffmpeg_declares_dep_flags_for_all_optional_deps() -> None:
 
 def test_ffmpeg_enables_each_library_at_most_once() -> None:
     ffmpeg = RecipeRegistry.load_default().get("ffmpeg")
+    # The one switch two recipes share: the libplacebo filter needs FFmpeg's Vulkan support.
+    shared = {"--enable-vulkan": {"vulkan", "libplacebo"}}
     seen: dict[str, str] = {}
     for dep, flags in ffmpeg.build.dep_flags.items():
         for flag in flags:
             if flag.startswith("--enable-") and "=" not in flag:
+                if dep in shared.get(flag, ()):
+                    continue
                 assert flag not in seen, f"{flag} enabled by both {seen.get(flag)} and {dep}"
                 seen[flag] = dep
     assert not (set(seen) & set(ffmpeg.build.configure_flags))
+    for flag, deps in shared.items():
+        assert {d for d, flags in ffmpeg.build.dep_flags.items() if flag in flags} == deps
 
 
 def test_license_ceiling_filters_the_library_set() -> None:

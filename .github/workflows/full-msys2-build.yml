@@ -83,14 +83,51 @@ jobs:
           # feature, or when a static binary imports anything but Windows system DLLs.
           media-autobuild package --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" --strict -o "media-autobuild-$env:MAB_PROFILE-$env:MAB_TOOLCHAIN.zip"
           if ($LASTEXITCODE -ne 0) { throw "Packaging / strict verification failed (exit $LASTEXITCODE)" }
+      - name: Register a software Vulkan driver for the tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: pwsh
+        # GitHub runners have neither a Vulkan runtime nor a GPU. MSYS2's loader DLL and Mesa's
+        # CPU driver (lavapipe) let the two steps below use Vulkan for real. A test fixture only:
+        # nothing of it is part of the build or the zip, which is why this step may fail.
+        run: |
+          $pkg = @{ ucrt64 = "mingw-w64-ucrt-x86_64"; mingw64 = "mingw-w64-x86_64"; clang64 = "mingw-w64-clang-x86_64" }[$env:MAB_TOOLCHAIN]
+          $env:MSYSTEM = $env:MAB_TOOLCHAIN.ToUpper()
+          & "$env:MAB_MSYS2_ROOT\usr\bin\bash.exe" -lc "pacman -S --needed --noconfirm $pkg-mesa $pkg-vulkan-loader"
+          if ($LASTEXITCODE -ne 0) { throw "Installing Mesa failed (exit $LASTEXITCODE)" }
+          $loader = "$env:MAB_MSYS2_ROOT\$env:MAB_TOOLCHAIN\bin\vulkan-1.dll"
+          $icd = "$env:MAB_MSYS2_ROOT\$env:MAB_TOOLCHAIN\share\vulkan\icd.d\lvp_icd.x86_64.json"
+          if (-not (Test-Path $loader) -or -not (Test-Path $icd)) { throw "The Vulkan loader or Mesa's lavapipe driver is missing" }
+          New-Item -Path "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Force | Out-Null
+          New-ItemProperty -Path "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name $icd -PropertyType DWord -Value 0 -Force | Out-Null
+          "MAB_VULKAN_RUNTIME=$loader" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Self-test the lazily bound Vulkan loader
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        # Static builds link a stand-in for the Vulkan loader that opens vulkan-1.dll on first use.
+        run: |
+          if (-not (Test-Path "out\lib\libvulkan-1.a")) {
+            Write-Host "This build has no Vulkan loader stand-in (profile without Vulkan, or a shared build)."
+            exit 0
+          }
+          $env:MSYSTEM = $env:MAB_TOOLCHAIN.ToUpper()
+          $env:CHERE_INVOKING = "1"
+          $real = if ($env:MAB_VULKAN_RUNTIME) { "`$MINGW_PREFIX/bin/vulkan-1.dll" } else { "" }
+          & "$env:MAB_MSYS2_ROOT\usr\bin\bash.exe" -lc "bash .github/scripts/vulkan_lazy_selftest.sh out $real"
+          if ($LASTEXITCODE -ne 0) { throw "The Vulkan loader self-test failed (exit $LASTEXITCODE)" }
       - name: Smoke-test ffmpeg.exe outside MSYS2
         if: ${{ !cancelled() }}
         shell: pwsh
         # Runs every external encoder / filter the build contains on a second of synthetic input.
         # The script starts ffmpeg.exe with only the Windows system directories on PATH, so the
-        # binary cannot be getting any DLL from MSYS2.
+        # binary cannot be getting any DLL from MSYS2. The Vulkan checks run twice: as the runner
+        # is (no Vulkan: the programs must say so, not crash) and with the loader DLL registered
+        # above next to copies of the programs (Vulkan must then work).
         run: |
-          python .github/scripts/ffmpeg_smoke.py out\bin\ffmpeg.exe
+          $extra = @()
+          if (Test-Path "out\bin\mpv.com") { $extra += @("--mpv", "out\bin\mpv.com") }
+          if ($env:MAB_VULKAN_RUNTIME) { $extra += @("--vulkan-runtime", $env:MAB_VULKAN_RUNTIME) }
+          python .github/scripts/ffmpeg_smoke.py out\bin\ffmpeg.exe @extra
           if ($LASTEXITCODE -ne 0) { throw "ffmpeg smoke test failed (exit $LASTEXITCODE)" }
       - name: Upload build logs
         if: always()
