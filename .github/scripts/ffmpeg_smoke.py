@@ -8,7 +8,8 @@ Windows system directories on PATH, which proves it does not need MSYS2 (or any 
 to it) to run.
 
 Vulkan is optional at run time: a static build opens vulkan-1.dll on first use. The Vulkan checks
-(FFmpeg's libplacebo filter, mpv's device listing) run in up to three situations:
+(FFmpeg's Vulkan filters and compute encoders, its libplacebo filter, mpv's device listing) run in
+up to three situations:
 
   as the machine is       they work, or the program reports that there is no usable Vulkan device;
   --vulkan-blocker DLL    a vulkan-1.dll that refuses to load sits next to copies of the programs,
@@ -83,6 +84,19 @@ FILTERS: dict[str, tuple[list[str], str, str]] = {
     "flite": (["-f", "lavfi", "-i", "flite=text='media autobuild smoke test'"], "-af", "anull"),
 }
 
+
+# FFmpeg's own Vulkan filters, run on a Vulkan device FFmpeg creates: upload, filter, download.
+VULKAN_FILTERS = [
+    "scale_vulkan=w=160:h=120",
+    "hflip_vulkan",
+    "transpose_vulkan=dir=clock",
+    "gblur_vulkan",
+    "nlmeans_vulkan",
+    "bwdif_vulkan",
+]
+# Encoders written as Vulkan compute shaders (they need no video-encode driver support):
+# name -> pixel format to upload
+VULKAN_ENCODERS = {"prores_ks_vulkan": "yuv422p10", "apv_vulkan": "yuv422p10"}
 
 # libplacebo's message when it was built without loader linkage and the caller passed no loader.
 NO_LOADER_LINKAGE = "built without linking against this function"
@@ -266,22 +280,33 @@ def main(argv: list[str] | None = None) -> int:
             if run.check(f"write mkv ({acodec})", [*AUDIO_SRC, "-c:a", acodec, "out.mkv"], "out.mkv"):
                 run.check("read mkv back", ["-i", "out.mkv", "-f", "null", "-"])
 
-        placebo = [*VIDEO_SRC, "-vf", "libplacebo=w=160:h=120", "-frames:v", "3", "-f", "null", "-"]
-
         def vulkan_checks(ffmpeg_exe: Path, mpv_exe: Path | None, want: str) -> None:
             base = [str(ffmpeg_exe), "-hide_banner", "-nostdin", "-loglevel", "error"]
+            # FFmpeg opens the loader itself and creates the device; any driver will do.
+            device = [*base, "-init_hw_device", "vulkan=vk", "-filter_hw_device", "vk", *VIDEO_SRC]
+            out = ["-frames:v", "3", "-f", "null", "-"]
+            # One filter is enough to see that a missing runtime is reported properly.
+            for flt in VULKAN_FILTERS if want != "absent" else VULKAN_FILTERS[:1]:
+                if flt.split("=")[0] in filters:
+                    chain = f"format=nv12,hwupload,{flt},hwdownload,format=nv12"
+                    run.check_vulkan(f"filter {flt.split('=')[0]}", [*device, "-vf", chain, *out], want=want)
+            if want != "absent":
+                for enc, pix_fmt in VULKAN_ENCODERS.items():
+                    if enc in video:
+                        run.check_vulkan(
+                            f"encode {enc}", [*device, "-vf", f"format={pix_fmt},hwupload", "-c:v", enc, *out], want=want
+                        )
             if "libplacebo" in filters:
-                # FFmpeg opens the loader itself and hands libplacebo its device; any driver will do.
                 run.check_vulkan(
                     "filter libplacebo on FFmpeg's Vulkan device",
-                    [*base, "-init_hw_device", "vulkan=vk", "-filter_hw_device", "vk", *placebo],
+                    [*device, "-vf", "libplacebo=w=160:h=120", *out],
                     want=want,
                 )
                 # libplacebo reaches the loader on its own (the lazily bound one in a static
                 # build). It only picks real GPUs, so a software driver ends in "no suitable device".
                 run.check_vulkan(
                     "filter libplacebo on its own Vulkan device",
-                    [*base, *placebo],
+                    [*base, *VIDEO_SRC, "-vf", "libplacebo=w=160:h=120", *out],
                     want="absent" if want == "absent" else "either",
                 )
             if mpv_exe is not None:
