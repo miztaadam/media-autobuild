@@ -1,0 +1,28 @@
+[recipe]
+name = "sdl2"
+version = "git"
+description = "Simple DirectMedia Layer 2.x (ffplay and the sdl2 output device)"
+category = "device"
+license = "Zlib"
+homepage = "https://www.libsdl.org/"
+produces = ["lib/libSDL2.a", "lib/libSDL2main.a", "lib/pkgconfig/sdl2.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/libsdl-org/SDL.git"
+ref = "SDL2"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DSDL_SHARED={cmake_shared}",
+    "-DSDL_STATIC={cmake_static}",
+    "-DSDL_TEST=OFF",
+    "-DSDL_TESTS=OFF",
+    "-DSDL_INSTALL_TESTS=OFF",
+]

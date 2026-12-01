@@ -1,0 +1,21 @@
+[recipe]
+name = "theora"
+version = "pacman"
+description = "Theora video encoder"
+category = "video-codec"
+license = "BSD-3-Clause"
+homepage = "https://www.theora.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libtheora",
+    "{mingw_prefix}-libogg",
+]
+
+[build]
+system = "pacman"

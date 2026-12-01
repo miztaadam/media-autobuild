@@ -1,0 +1,22 @@
+[recipe]
+name = "cairo"
+version = "pacman"
+description = "Cairo 2D graphics (drawvg filter)"
+category = "filter"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.cairographics.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-cairo",
+    "{mingw_prefix}-gettext-runtime",
+    "{mingw_prefix}-libiconv",
+]
+
+[build]
+system = "pacman"

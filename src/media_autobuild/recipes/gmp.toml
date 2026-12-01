@@ -1,0 +1,20 @@
+[recipe]
+name = "gmp"
+version = "pacman"
+description = "GNU multiple precision arithmetic (RTMPE/RTMPTE crypto)"
+category = "misc"
+license = "LGPL-3.0-or-later"
+homepage = "https://gmplib.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-gmp",
+]
+
+[build]
+system = "pacman"

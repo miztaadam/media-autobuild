@@ -1,0 +1,32 @@
+[recipe]
+name = "aribcaption"
+version = "git"
+description = "Portable ARIB STD-B24 caption decoder/renderer (libaribcaption)"
+category = "subtitles"
+license = "MIT"
+homepage = "https://github.com/xqq/libaribcaption"
+produces = ["lib/libaribcaption.a", "lib/pkgconfig/libaribcaption.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/xqq/libaribcaption.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# Text rendering uses the DirectWrite backend (Windows system DLLs only); FreeType/Fontconfig stay
+# off so the static archive has no third-party dependency. A static build installs an
+# aribcc_config.h without ARIBCC_SHARED_LIBRARY, so consumers need no extra define.
+cmake_flags = [
+    "-DARIBCC_SHARED_LIBRARY={cmake_shared}",
+    "-DARIBCC_BUILD_TESTS=OFF",
+    "-DARIBCC_USE_DIRECTWRITE=ON",
+    "-DARIBCC_USE_GDI_FONT=OFF",
+    "-DARIBCC_USE_FREETYPE=OFF",
+    "-DARIBCC_USE_EMBEDDED_FREETYPE=OFF",
+]

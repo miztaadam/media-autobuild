@@ -1,0 +1,20 @@
+[recipe]
+name = "fribidi"
+version = "pacman"
+description = "Unicode bidirectional text algorithm (drawtext)"
+category = "subtitles"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/fribidi/fribidi"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-fribidi",
+]
+
+[build]
+system = "pacman"

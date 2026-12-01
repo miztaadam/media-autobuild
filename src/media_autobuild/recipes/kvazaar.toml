@@ -1,0 +1,21 @@
+[recipe]
+name = "kvazaar"
+version = "pacman"
+description = "Kvazaar HEVC encoder"
+category = "video-codec"
+license = "BSD-3-Clause"
+homepage = "https://github.com/ultravideo/kvazaar"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-kvazaar",
+    "{mingw_prefix}-crypto++",
+]
+
+[build]
+system = "pacman"

@@ -5,13 +5,13 @@ from __future__ import annotations
 import sys
 import tomllib
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterator
 
 from media_autobuild.models import BuildSpec, BuildSystem, Recipe, SourceSpec
 
-VALID_BUILD_SYSTEMS: set[str] = {"autotools", "cmake", "meson", "make", "custom"}
-VALID_SOURCE_TYPES: set[str] = {"git", "tarball"}
+VALID_BUILD_SYSTEMS: set[str] = {"autotools", "cmake", "meson", "make", "custom", "pacman"}
+VALID_SOURCE_TYPES: set[str] = {"git", "tarball", "pacman"}
 
 
 class RecipeError(ValueError):
@@ -25,10 +25,13 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     build_raw = data.get("build")
     if not isinstance(meta, dict):
         raise RecipeError(f"{recipe_path}: missing [recipe] table")
-    if not isinstance(source_raw, dict):
-        raise RecipeError(f"{recipe_path}: missing [source] table")
     if not isinstance(build_raw, dict):
         raise RecipeError(f"{recipe_path}: missing [build] table")
+    # Recipes backed by prebuilt MSYS2 packages need no [source] table at all.
+    if source_raw is None and str(build_raw.get("system", "")).strip() == "pacman":
+        source_raw = {"type": "pacman"}
+    if not isinstance(source_raw, dict):
+        raise RecipeError(f"{recipe_path}: missing [source] table")
 
     name = str(meta.get("name", "")).strip()
     if not name:
@@ -38,8 +41,12 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
     if source_type not in VALID_SOURCE_TYPES:
         raise RecipeError(f"{name}: invalid source.type '{source_type}'")
     source_url = str(source_raw.get("url", "")).strip()
-    if not source_url:
+    if not source_url and source_type != "pacman":
         raise RecipeError(f"{name}: source.url is required")
+
+    mirrors_raw = source_raw.get("mirrors", [])
+    if not isinstance(mirrors_raw, list):
+        raise RecipeError(f"{name}: source.mirrors must be a list of URLs")
 
     source = SourceSpec(
         type=source_type,  # type: ignore[arg-type]
@@ -49,11 +56,16 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
         subdir=str(source_raw.get("subdir", "")),
         shallow=bool(source_raw.get("shallow", True)),
         submodules=bool(source_raw.get("submodules", False)),
+        mirrors=tuple(str(m).strip() for m in mirrors_raw if str(m).strip()),
     )
 
     build_system = str(build_raw.get("system", "")).strip()
     if build_system not in VALID_BUILD_SYSTEMS:
         raise RecipeError(f"{name}: invalid build.system '{build_system}'")
+    if (build_system == "pacman") != (source_type == "pacman"):
+        raise RecipeError(
+            f"{name}: build.system 'pacman' and source.type 'pacman' must be used together"
+        )
 
     dep_flags_raw = build_raw.get("dep_flags", {})
     dep_flags: dict[str, tuple[str, ...]] = {}
@@ -81,6 +93,28 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
             elif isinstance(flags, str):
                 pc_fixups[str(pc_name)] = (flags,)
 
+    pc_replacements_raw = build_raw.get("pc_replacements", {})
+    pc_replacements: dict[str, dict[str, str]] = {}
+    if isinstance(pc_replacements_raw, dict):
+        for pc_name, mapping in pc_replacements_raw.items():
+            if isinstance(mapping, dict):
+                pc_replacements[str(pc_name)] = {str(k): str(v) for k, v in mapping.items()}
+
+    files_raw = build_raw.get("files", {})
+    if not isinstance(files_raw, dict):
+        raise RecipeError(f"{name}: build.files must be a table of file name -> content")
+    files: dict[str, str] = {}
+    for file_name, content in files_raw.items():
+        rel = PurePosixPath(str(file_name))
+        # The files land in the recipe's own build directory, never anywhere else.
+        if rel.is_absolute() or not rel.parts or ".." in rel.parts or "\\" in str(file_name) or ":" in str(file_name):
+            raise RecipeError(
+                f"{name}: build.files name '{file_name}' must be a relative path inside the build directory"
+            )
+        if not isinstance(content, str):
+            raise RecipeError(f"{name}: build.files.'{file_name}' must be a string")
+        files[str(file_name)] = content
+
     build = BuildSpec(
         system=build_system,  # type: ignore[arg-type]
         configure_flags=_tup(build_raw.get("configure_flags")),
@@ -93,19 +127,26 @@ def parse_recipe_dict(data: dict[str, object], recipe_path: Path | None = None) 
         custom_commands=_tup(build_raw.get("custom_commands")),
         env=env,
         out_of_tree=bool(build_raw.get("out_of_tree", True)),
+        files=files,
         dep_flags=dep_flags,
         gpl_flags=_tup(build_raw.get("gpl_flags")),
         nonfree_flags=_tup(build_raw.get("nonfree_flags")),
+        static_flags=_tup(build_raw.get("static_flags")),
+        shared_flags=_tup(build_raw.get("shared_flags")),
         pc_fixups=pc_fixups,
+        pc_replacements=pc_replacements,
     )
 
     deps_table = data.get("dependencies", {})
     if not isinstance(deps_table, dict):
         deps_table = {}
 
+    if build_system == "pacman" and not _tup(deps_table.get("pacman")):
+        raise RecipeError(f"{name}: pacman recipes must list at least one [dependencies].pacman package")
+
     return Recipe(
         name=name,
-        version=str(meta.get("version", "git")),
+        version=str(meta.get("version", "pacman" if build_system == "pacman" else "git")),
         description=str(meta.get("description", "")),
         category=str(meta.get("category", "misc")),
         license=str(meta.get("license", "UNKNOWN")),

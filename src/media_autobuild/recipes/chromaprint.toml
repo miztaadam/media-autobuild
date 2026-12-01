@@ -1,0 +1,37 @@
+[recipe]
+name = "chromaprint"
+version = "git"
+description = "AcoustID audio fingerprinting library (bundled KissFFT, no FFmpeg dependency)"
+category = "audio-filter"
+license = "LGPL-2.1-or-later"
+homepage = "https://acoustid.org/chromaprint"
+produces = ["lib/libchromaprint.a", "lib/pkgconfig/libchromaprint.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/acoustid/chromaprint.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# KissFFT is bundled in src/3rdparty, so the library needs no external FFT (and no FFmpeg, which
+# would be a dependency cycle). FFmpeg detection is switched off entirely for the same reason.
+cmake_flags = [
+    "-DFFT_LIB=kissfft",
+    "-DBUILD_TOOLS=OFF",
+    "-DBUILD_TESTS=OFF",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_FFmpeg=ON",
+]
+
+[build.pc_fixups]
+"libchromaprint.pc" = ["-lstdc++"]
+
+# chromaprint.h declares everything __declspec(dllimport) unless CHROMAPRINT_NODLL is defined;
+# carrying the define in Cflags makes FFmpeg's pkg-config check link the static archive.
+[build.pc_replacements."libchromaprint.pc"]
+"-I${includedir}" = "-I${includedir} -DCHROMAPRINT_NODLL"

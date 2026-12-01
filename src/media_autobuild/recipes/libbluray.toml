@@ -1,0 +1,23 @@
+[recipe]
+name = "libbluray"
+version = "pacman"
+description = "Blu-ray disc reading (bluray: protocol)"
+category = "input"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.videolan.org/developers/libbluray.html"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libbluray",
+    "{mingw_prefix}-libxml2",
+    "{mingw_prefix}-gettext-runtime",
+    "{mingw_prefix}-libiconv",
+]
+
+[build]
+system = "pacman"

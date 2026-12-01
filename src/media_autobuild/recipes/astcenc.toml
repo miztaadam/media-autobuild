@@ -1,0 +1,33 @@
+[recipe]
+name = "astcenc"
+version = "git"
+description = "Arm ASTC texture encoder/decoder library (libastcenc)"
+category = "image-codec"
+license = "Apache-2.0"
+homepage = "https://github.com/ARM-software/astc-encoder"
+produces = ["lib/libastcenc.a", "include/astcenc/astcenc.h"]
+
+[source]
+type = "git"
+url = "https://github.com/ARM-software/astc-encoder.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DASTCENC_ISA_SSE41=ON",
+    "-DASTCENC_CLI=OFF",
+    "-DASTCENC_SHAREDLIB=OFF",
+    "-DASTCENC_UNITTEST=OFF",
+    "-DASTCENC_WERROR=OFF",
+]
+post_install = [
+    'mkdir -p "{prefix}/lib" "{prefix}/include/astcenc"',
+    'cp -f "{build}/Source/libastcenc-sse4.1-static.a" "{prefix}/lib/libastcenc.a"',
+    'cp -f "{src}/Source/astcenc.h" "{prefix}/include/astcenc/astcenc.h"',
+]

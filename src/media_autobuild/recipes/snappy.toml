@@ -1,0 +1,20 @@
+[recipe]
+name = "snappy"
+version = "pacman"
+description = "Snappy compression (HAP encoder)"
+category = "compression"
+license = "BSD-3-Clause"
+homepage = "https://github.com/google/snappy"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-snappy",
+]
+
+[build]
+system = "pacman"

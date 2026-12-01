@@ -1,0 +1,32 @@
+[recipe]
+name = "ilbc"
+version = "git"
+description = "WebRTC implementation of the Internet Low Bitrate Codec (libilbc)"
+category = "audio-codec"
+license = "BSD-3-Clause"
+homepage = "https://github.com/TimothyGu/libilbc"
+produces = ["lib/libilbc.a", "include/ilbc.h", "lib/pkgconfig/libilbc.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/TimothyGu/libilbc.git"
+ref = "HEAD"
+submodules = true
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = []
+# Upstream always builds and installs its ilbc_test sample program; keep it out of the prefix's
+# bin/ (everything there is treated as a shippable binary).
+post_install = [
+    'rm -f "{prefix}/bin/ilbc_test.exe"',
+]
+
+# libilbc contains C++ translation units (rtc_base), so a static link needs the C++ runtime.
+[build.pc_fixups]
+"libilbc.pc" = ["-lstdc++"]

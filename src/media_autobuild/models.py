@@ -64,20 +64,23 @@ def classify_license(license_str: str) -> LicenseTier:
     return LicenseTier.LGPL
 
 
-BuildSystem = Literal["autotools", "cmake", "meson", "make", "custom"]
+BuildSystem = Literal["autotools", "cmake", "meson", "make", "custom", "pacman"]
 
 
 @dataclass(frozen=True)
 class SourceSpec:
     """Where and how to fetch a recipe's source tree."""
 
-    type: Literal["git", "tarball"]
-    url: str
+    # "pacman" means the library is provided prebuilt by MSYS2 packages (no source fetch).
+    type: Literal["git", "tarball", "pacman"]
+    url: str = ""
     ref: str = "HEAD"
     sha256: str = ""
     subdir: str = ""
     shallow: bool = True
     submodules: bool = False
+    # Alternative clone URLs of the same repository, tried in order when ``url`` cannot be reached.
+    mirrors: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -95,13 +98,21 @@ class BuildSpec:
     custom_commands: tuple[str, ...] = ()
     env: dict[str, str] = field(default_factory=dict)
     out_of_tree: bool = True
+    # Small auxiliary files (a patch, a helper source file) written verbatim into the recipe's
+    # build directory before its first command runs; commands reach them as "{build}/<name>".
+    files: dict[str, str] = field(default_factory=dict)
     # Map from optional dependency name -> extra configure/cmake/meson flags injected when active.
     dep_flags: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Extra flags injected when license tier is gpl or nonfree (used by ffmpeg/mpv).
     gpl_flags: tuple[str, ...] = ()
     nonfree_flags: tuple[str, ...] = ()
+    # Extra flags injected based on config.static_libs (True -> static_flags, False -> shared_flags).
+    static_flags: tuple[str, ...] = ()
+    shared_flags: tuple[str, ...] = ()
     # Static pkg-config Libs.private fixups: {"foo.pc": ("-lstdc++", "-lws2_32")}
     pc_fixups: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # Static pkg-config token replacements: {"libplacebo.pc": {"shaderc": "shaderc_combined"}}
+    pc_replacements: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

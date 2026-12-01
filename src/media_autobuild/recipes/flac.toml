@@ -10,6 +10,7 @@ produces = ["lib/libFLAC.a", "lib/pkgconfig/flac.pc"]
 [source]
 type = "git"
 url = "https://gitlab.xiph.org/xiph/flac.git"
+mirrors = ["https://github.com/xiph/flac.git"]
 ref = "HEAD"
 
 [dependencies]

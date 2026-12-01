@@ -1,0 +1,32 @@
+[recipe]
+name = "highway"
+version = "git"
+description = "Performance-portable SIMD library with runtime dispatch (Google Highway, libhwy)"
+category = "misc"
+license = "Apache-2.0 OR BSD-3-Clause"
+homepage = "https://github.com/google/highway"
+produces = ["lib/libhwy.a", "lib/pkgconfig/libhwy.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/google/highway.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DHWY_FORCE_STATIC_LIBS=ON",
+    "-DHWY_ENABLE_TESTS=OFF",
+    "-DHWY_ENABLE_EXAMPLES=OFF",
+    "-DHWY_ENABLE_CONTRIB=OFF",
+    "-DHWY_ENABLE_IO=OFF",
+    "-DHWY_ENABLE_LIST_TARGETS=OFF",
+]
+
+[build.pc_fixups]
+"libhwy.pc" = ["-lstdc++"]

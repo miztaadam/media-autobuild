@@ -1,0 +1,21 @@
+[recipe]
+name = "ladspa"
+version = "pacman"
+description = "LADSPA plugin host header (ladspa filter)"
+category = "audio-filter"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.ladspa.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-ladspa-sdk",
+    "{mingw_prefix}-dlfcn",
+]
+
+[build]
+system = "pacman"

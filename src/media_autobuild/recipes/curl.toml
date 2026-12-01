@@ -1,0 +1,20 @@
+[recipe]
+name = "curl"
+version = "pacman"
+description = "libcurl HTTP(S) protocol backend"
+category = "network"
+license = "curl"
+homepage = "https://curl.se/libcurl/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-curl",
+]
+
+[build]
+system = "pacman"

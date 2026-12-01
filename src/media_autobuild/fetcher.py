@@ -6,6 +6,7 @@ import hashlib
 import shutil
 import subprocess
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -19,6 +20,12 @@ class FetchError(RuntimeError):
 
 class SourceFetcher:
     """Downloads, updates, and fingerprints recipe source trees."""
+
+    # A full build clones dozens of upstream repositories; a single dropped connection must not
+    # fail a recipe, so network operations are retried with a growing pause in between.
+    # After the last attempt a recipe's ``source.mirrors`` are tried the same way.
+    NETWORK_ATTEMPTS = 3
+    NETWORK_RETRY_DELAY_SEC = 5.0
 
     def __init__(
         self,
@@ -42,6 +49,9 @@ class SourceFetcher:
         """Ensure recipe source exists locally and return (effective_src_dir, revision_hash)."""
         dest = self.source_root(recipe)
         pinned = self.locked_revs.get(recipe.name)
+        if recipe.source.type == "pacman":
+            # Prebuilt MSYS2 package: nothing to download, the package list is the revision.
+            return self.effective_source_dir(recipe), "pacman:" + ",".join(recipe.pacman_deps)
         if dry_run:
             return self.effective_source_dir(recipe), f"dry-run:{pinned or recipe.source.ref}"
 
@@ -71,23 +81,34 @@ class SourceFetcher:
                     cmd.extend(["--depth", "1", "--branch", spec.ref])
             if spec.submodules:
                 cmd.append("--recurse-submodules")
-            cmd.extend([spec.url, str(dest)])
-            self._run(cmd, recipe.name)
+            failures: list[str] = []
+            for url in (spec.url, *spec.mirrors):
+                try:
+                    self._run_network([*cmd, url, str(dest)], recipe.name, cleanup=dest)
+                    break
+                except FetchError as exc:
+                    failures.append(str(exc))
+                    if dest.exists():
+                        shutil.rmtree(dest, ignore_errors=True)
+            else:
+                raise FetchError("\n".join(failures))
             if pinned_commit:
                 self._run([git, "-C", str(dest), "checkout", pinned_commit], recipe.name)
         elif pinned_commit:
             cur = self._run([git, "-C", str(dest), "rev-parse", "HEAD"], recipe.name).stdout.strip()
             if cur != pinned_commit:
-                self._run([git, "-C", str(dest), "fetch", "--all", "--tags"], recipe.name)
+                self._run_network([git, "-C", str(dest), "fetch", "--all", "--tags"], recipe.name)
                 self._run([git, "-C", str(dest), "checkout", pinned_commit], recipe.name)
         elif self.update_sources:
-            self._run([git, "-C", str(dest), "fetch", "--all", "--tags", "--prune"], recipe.name)
+            self._run_network(
+                [git, "-C", str(dest), "fetch", "--all", "--tags", "--prune"], recipe.name
+            )
             if spec.ref and spec.ref != "HEAD":
                 self._run([git, "-C", str(dest), "checkout", spec.ref], recipe.name)
             else:
-                self._run([git, "-C", str(dest), "pull", "--ff-only"], recipe.name)
+                self._run_network([git, "-C", str(dest), "pull", "--ff-only"], recipe.name)
             if spec.submodules:
-                self._run(
+                self._run_network(
                     [git, "-C", str(dest), "submodule", "update", "--init", "--recursive"],
                     recipe.name,
                 )
@@ -103,10 +124,17 @@ class SourceFetcher:
         archive_path = archive_dir / f"{recipe.name}-{filename}"
 
         if not archive_path.is_file():
-            try:
-                urllib.request.urlretrieve(spec.url, archive_path)
-            except Exception as exc:
-                raise FetchError(f"{recipe.name}: failed to download {spec.url}: {exc}") from exc
+            for attempt in range(1, self.NETWORK_ATTEMPTS + 1):
+                try:
+                    urllib.request.urlretrieve(spec.url, archive_path)
+                    break
+                except Exception as exc:
+                    archive_path.unlink(missing_ok=True)
+                    if attempt >= self.NETWORK_ATTEMPTS:
+                        raise FetchError(
+                            f"{recipe.name}: failed to download {spec.url}: {exc}"
+                        ) from exc
+                    time.sleep(self.NETWORK_RETRY_DELAY_SEC * attempt)
 
         digest = self._sha256_file(archive_path)
         if spec.sha256 and digest.lower() != spec.sha256.lower():
@@ -150,6 +178,29 @@ class SourceFetcher:
             for chunk in iter(lambda: fh.read(65536), b""):
                 h.update(chunk)
         return h.hexdigest()
+
+    def _run_network(
+        self,
+        cmd: list[str],
+        recipe_name: str,
+        *,
+        cleanup: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        """Run a git command that talks to a remote, retrying transient failures.
+
+        ``cleanup`` is a directory a failed attempt may leave half-written (a clone target); it is
+        removed before the next try.
+        """
+        for attempt in range(1, self.NETWORK_ATTEMPTS + 1):
+            try:
+                return self._run(cmd, recipe_name)
+            except FetchError:
+                if attempt >= self.NETWORK_ATTEMPTS:
+                    raise
+                if cleanup is not None and cleanup.exists():
+                    shutil.rmtree(cleanup, ignore_errors=True)
+                time.sleep(self.NETWORK_RETRY_DELAY_SEC * attempt)
+        raise AssertionError("unreachable")
 
     @staticmethod
     def _run(cmd: list[str], recipe_name: str) -> subprocess.CompletedProcess[str]:

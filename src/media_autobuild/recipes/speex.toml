@@ -1,0 +1,20 @@
+[recipe]
+name = "speex"
+version = "pacman"
+description = "Speex speech codec"
+category = "audio-codec"
+license = "BSD-3-Clause"
+homepage = "https://www.speex.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-speex",
+]
+
+[build]
+system = "pacman"

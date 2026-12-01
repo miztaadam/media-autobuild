@@ -1,0 +1,54 @@
+[recipe]
+name = "opencolorio"
+version = "git"
+description = "OpenColorIO colour management library (FFmpeg ocio filter)"
+category = "filter"
+license = "BSD-3-Clause"
+homepage = "https://opencolorio.org/"
+produces = ["lib/libOpenColorIO.a", "lib/pkgconfig/OpenColorIO.pc", "include/OpenColorIO/OpenColorIO.h"]
+
+[source]
+type = "git"
+url = "https://github.com/AcademySoftwareFoundation/OpenColorIO.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["imath"]
+optional = []
+pacman = [
+    "{mingw_prefix}-expat",
+    "{mingw_prefix}-yaml-cpp",
+    "{mingw_prefix}-pystring",
+    "{mingw_prefix}-minizip-ng",
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-bzip2",
+    "{mingw_prefix}-xz",
+    "{mingw_prefix}-zstd",
+    "{mingw_prefix}-openssl",
+]
+
+[build]
+system = "cmake"
+pre_configure = [
+    'sed -i "s/Platform::filenameToUTF(filepath), mode/Platform::filenameToUTF(filepath).c_str(), mode/" "{src}/src/OpenColorIO/transforms/FileTransform.cpp"',
+]
+cmake_flags = [
+    "-DImath_DIR={prefix}/lib/cmake/Imath",
+    "-DOCIO_INSTALL_EXT_PACKAGES=NONE",
+    "-DOCIO_BUILD_APPS=OFF",
+    "-DOCIO_BUILD_TESTS=OFF",
+    "-DOCIO_BUILD_GPU_TESTS=OFF",
+    "-DOCIO_BUILD_PYTHON=OFF",
+    "-DOCIO_BUILD_DOCS=OFF",
+    "-DOCIO_BUILD_OPENFX=OFF",
+    "-DOCIO_BUILD_NUKE=OFF",
+    "-DOCIO_BUILD_JAVA=OFF",
+    "-DOCIO_DIRECTX_ENABLED=OFF",
+    "-DOCIO_VULKAN_ENABLED=OFF",
+]
+static_flags = [
+    "-DCMAKE_CXX_FLAGS=-DYAML_CPP_STATIC_DEFINE",
+]
+post_install = [
+    'if [ "{lib_type}" = "static" ]; then pc="{prefix}/lib/pkgconfig/OpenColorIO.pc"; core=$(pkg-config --static --libs-only-l yaml-cpp expat Imath) && mz=$(pkg-config --static --libs-only-l minizip-ng) && if [ -f "/{toolchain}/lib/libppmd.a" ]; then mz=$(echo "$mz" | sed "s/-lminizip-ng/-lminizip-ng -lppmd/"); fi && sed -i -e "s/\r$//" -e "s|^Cflags:.*|& -DOpenColorIO_SKIP_IMPORTS|" "$pc" && printf "Libs.private: %s -lpystring %s -lstdc++\n" "$core" "$mz" >> "$pc"; fi',
+]

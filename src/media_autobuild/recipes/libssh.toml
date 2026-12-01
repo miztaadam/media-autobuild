@@ -1,0 +1,22 @@
+[recipe]
+name = "libssh"
+version = "pacman"
+description = "SFTP protocol support"
+category = "network"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.libssh.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libssh",
+    "{mingw_prefix}-openssl",
+    "{mingw_prefix}-zlib",
+]
+
+[build]
+system = "pacman"

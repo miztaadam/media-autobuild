@@ -1,0 +1,240 @@
+[recipe]
+name = "vulkan"
+version = "pacman"
+description = "Vulkan headers, the glslc shader compiler and, for static builds, a lazily bound loader"
+category = "hwaccel"
+license = "Apache-2.0"
+homepage = "https://www.vulkan.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-vulkan-headers",
+    "{mingw_prefix}-vulkan-loader",
+    "{mingw_prefix}-spirv-headers",
+    "{mingw_prefix}-shaderc",
+]
+
+[build]
+system = "pacman"
+# A static program must not import vulkan-1.dll: Windows refuses to start a program when one of its
+# imports is missing, and plenty of machines (servers, VMs, CI runners) have no Vulkan runtime.
+# FFmpeg opens the DLL itself at run time, but libplacebo and mpv link against the loader. For them
+# a static build gets libvulkan-1.a, a stand-in for the loader's import library whose functions
+# look themselves up in vulkan-1.dll on their first call (see the two files below), and a vulkan.pc
+# in the prefix, which pkg-config searches before MSYS2's own. Shared builds use MSYS2's loader.
+post_install = [
+    '''
+if [ "{lib_type}" = "static" ]; then
+    cd "{build}" &&
+    rm -f "{prefix}/lib/pkgconfig/vulkan.pc" "{prefix}/lib/libvulkan-1.a" &&
+    version="$(pkg-config --modversion vulkan | tr -d "\r")" && test -n "$version" &&
+    cflags="$(pkg-config --cflags vulkan | tr -d "\r")" &&
+    nm -g "/{toolchain}/lib/libvulkan-1.dll.a" | tr -d "\r" | sed -n "s/^.* T \(vk[A-Za-z0-9_]*\)$/VK_THUNK \1/p" | sort -u > vulkan_names.inc &&
+    test -s vulkan_names.inc &&
+    cc -O2 -c vulkan_lazy.c -o vulkan_lazy.o &&
+    cc -x assembler-with-cpp -c vulkan_thunks.S -o vulkan_thunks.o &&
+    mkdir -p "{prefix}/lib/pkgconfig" &&
+    ar rcs "{prefix}/lib/libvulkan-1.a" vulkan_lazy.o vulkan_thunks.o &&
+    printf "prefix=\${{pcfiledir}}/../..\nlibdir=\${{prefix}}/lib\n\nName: Vulkan-Loader\nDescription: Vulkan loader bound lazily: vulkan-1.dll is opened on first use, not imported\nVersion: %s\nLibs: -L\${{libdir}} -lvulkan-1\nCflags: %s\n" "$version" "$cflags" > "{prefix}/lib/pkgconfig/vulkan.pc"
+fi
+''',
+    'if [ "{lib_type}" != "static" ]; then rm -f "{prefix}/lib/pkgconfig/vulkan.pc" "{prefix}/lib/libvulkan-1.a"; fi',
+]
+
+[build.files]
+"vulkan_lazy.c" = '''
+/*
+ * Lazy binding for the Vulkan loader, the C half (the thunks are in vulkan_thunks.S).
+ *
+ * mab_vulkan_bind() is called the first time the program calls a Vulkan function by name. It
+ * opens the system's vulkan-1.dll and returns the real function. Without a Vulkan runtime the
+ * commands a program can call before it has an instance behave like a loader that found no
+ * driver, which is the failure every Vulkan program handles: instance creation fails with
+ * VK_ERROR_INCOMPATIBLE_DRIVER.
+ */
+#include <stddef.h>
+#include <string.h>
+#include <windows.h>
+#include <vulkan/vulkan_core.h>
+
+#ifndef __x86_64__
+#error "the lazy Vulkan thunks are written for x86_64"
+#endif
+
+#ifndef LOAD_LIBRARY_SEARCH_APPLICATION_DIR
+#define LOAD_LIBRARY_SEARCH_APPLICATION_DIR 0x00000200
+#endif
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
+#endif
+
+/* The search path FFmpeg uses for its own dlopen("vulkan-1.dll"): the program's directory, then System32. */
+static HMODULE vulkan_dll(void)
+{
+    static HMODULE volatile dll;
+    HMODULE handle = dll;
+
+    if (!handle) {
+        handle = LoadLibraryExW(L"vulkan-1.dll", NULL,
+                                LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        dll = handle;
+    }
+    return handle;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL no_driver_version(uint32_t *version)
+{
+    /* A loader that exists but lacks vkEnumerateInstanceVersion implements Vulkan 1.0. */
+    *version = vulkan_dll() ? VK_API_VERSION_1_0 : VK_HEADER_VERSION_COMPLETE;
+    return VK_SUCCESS;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL no_driver_layers(uint32_t *count, VkLayerProperties *layers)
+{
+    (void) layers;
+    *count = 0;
+    return VK_SUCCESS;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL no_driver_extensions(const char *layer, uint32_t *count,
+                                                           VkExtensionProperties *extensions)
+{
+    (void) extensions;
+    *count = 0;
+    return layer ? VK_ERROR_LAYER_NOT_PRESENT : VK_SUCCESS;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL no_driver_instance(const VkInstanceCreateInfo *info,
+                                                         const VkAllocationCallbacks *allocator,
+                                                         VkInstance *instance)
+{
+    (void) info;
+    (void) allocator;
+    *instance = VK_NULL_HANDLE;
+    return VK_ERROR_INCOMPATIBLE_DRIVER;
+}
+
+/*
+ * Everything else needs an instance or a device, so a correct program only gets here when its
+ * vulkan-1.dll is older than the function it calls.
+ */
+static VKAPI_ATTR VkResult VKAPI_CALL unavailable(void)
+{
+    return VK_ERROR_INITIALIZATION_FAILED;
+}
+
+static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL no_driver_proc_addr(void *handle, const char *name);
+
+static const struct {
+    const char *name;
+    PFN_vkVoidFunction function;
+} without_loader[] = {
+    { "vkGetInstanceProcAddr",                  (PFN_vkVoidFunction) no_driver_proc_addr },
+    { "vkGetDeviceProcAddr",                    (PFN_vkVoidFunction) no_driver_proc_addr },
+    { "vkEnumerateInstanceVersion",             (PFN_vkVoidFunction) no_driver_version },
+    { "vkEnumerateInstanceLayerProperties",     (PFN_vkVoidFunction) no_driver_layers },
+    { "vkEnumerateInstanceExtensionProperties", (PFN_vkVoidFunction) no_driver_extensions },
+    { "vkCreateInstance",                       (PFN_vkVoidFunction) no_driver_instance },
+};
+
+static PFN_vkVoidFunction fallback(const char *name)
+{
+    for (size_t i = 0; i < sizeof(without_loader) / sizeof(without_loader[0]); i++) {
+        if (!strcmp(name, without_loader[i].name))
+            return without_loader[i].function;
+    }
+    return NULL;
+}
+
+/* vkGetInstanceProcAddr / vkGetDeviceProcAddr: NULL for everything that needs a driver. */
+static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL no_driver_proc_addr(void *handle, const char *name)
+{
+    (void) handle;
+    return fallback(name);
+}
+
+/* Returns the function behind `name` and stores it in the thunk's slot for all later calls. */
+PFN_vkVoidFunction mab_vulkan_bind(const char *name, PFN_vkVoidFunction *slot)
+{
+    HMODULE dll = vulkan_dll();
+    PFN_vkVoidFunction function = dll ? (PFN_vkVoidFunction) GetProcAddress(dll, name) : NULL;
+
+    if (!function)
+        function = fallback(name);
+    if (!function)
+        function = (PFN_vkVoidFunction) unavailable;
+    *slot = function;
+    return function;
+}
+'''
+
+"vulkan_thunks.S" = '''
+/*
+ * Lazy binding for the Vulkan loader, the thunks.
+ *
+ * vulkan_names.inc holds one VK_THUNK line per function the loader exports (the recipe generates
+ * it from the loader's import library). As in an import library, calling vkFoo jumps through the
+ * slot __imp_vkFoo. Windows does not fill the slot at program start, though: it first points at a
+ * stub that asks mab_vulkan_bind (vulkan_lazy.c) for the function, stores it in the slot and
+ * continues there. The Vulkan DLL is therefore opened by the first call, never at start-up.
+ */
+        .macro  VK_THUNK name
+        .text
+        .globl  \name
+        .def    \name; .scl 2; .type 32; .endef
+\name:
+        jmp     *__imp_\name(%rip)
+1:      leaq    2f(%rip), %r10
+        leaq    __imp_\name(%rip), %r11
+        jmp     vk_bind
+        .data
+        .globl  __imp_\name
+        .p2align 3
+__imp_\name:
+        .quad   1b
+        .section .rdata,"dr"
+2:      .asciz  "\name"
+        .endm
+
+/*
+ * In: %r10 = function name, %r11 = slot; everything else is as the caller of the Vulkan function
+ * left it. The four integer and four floating point argument registers of the Windows x64 calling
+ * convention are kept across the call into C, stack arguments stay where they are.
+ */
+        .text
+        .def    vk_bind; .scl 3; .type 32; .endef
+        .seh_proc vk_bind
+vk_bind:
+        subq    $0x88, %rsp
+        .seh_stackalloc 0x88
+        .seh_endprologue
+        movq    %rcx, 0x20(%rsp)
+        movq    %rdx, 0x28(%rsp)
+        movq    %r8, 0x30(%rsp)
+        movq    %r9, 0x38(%rsp)
+        movups  %xmm0, 0x40(%rsp)
+        movups  %xmm1, 0x50(%rsp)
+        movups  %xmm2, 0x60(%rsp)
+        movups  %xmm3, 0x70(%rsp)
+        movq    %r10, %rcx
+        movq    %r11, %rdx
+        call    mab_vulkan_bind
+        movq    0x20(%rsp), %rcx
+        movq    0x28(%rsp), %rdx
+        movq    0x30(%rsp), %r8
+        movq    0x38(%rsp), %r9
+        movups  0x40(%rsp), %xmm0
+        movups  0x50(%rsp), %xmm1
+        movups  0x60(%rsp), %xmm2
+        movups  0x70(%rsp), %xmm3
+        addq    $0x88, %rsp
+        .byte   0x48, 0xff, 0xe0        /* rex.W jmp *%rax, the tail jump form unwinders recognise */
+        .seh_endproc
+
+#include "vulkan_names.inc"
+'''

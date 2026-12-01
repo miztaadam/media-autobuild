@@ -1,4 +1,4 @@
-name: Full MSYS2 Build (23 Recipes)
+name: Full MSYS2 Build
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
           - minimal
           - standard
           - full
+          - ffmpeg-full
           - streaming
           - lgpl
       toolchain:
@@ -23,6 +24,16 @@ on:
           - ucrt64
           - mingw64
           - clang64
+      keep_going:
+        description: "Keep building after a recipe fails (reports every failure in one run)"
+        required: false
+        default: true
+        type: boolean
+      standalone_exe:
+        description: "Drive the build with the standalone .exe (as release downloads do), not the pip-installed CLI"
+        required: false
+        default: false
+        type: boolean
   schedule:
     # Weekly Sunday 04:00 UTC full health check
     - cron: "0 4 * * 0"
@@ -30,7 +41,14 @@ on:
 jobs:
   build-all:
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
+    env:
+      MAB_PROFILE: ${{ inputs.profile || 'full' }}
+      MAB_TOOLCHAIN: ${{ inputs.toolchain || 'ucrt64' }}
+      # Scheduled runs have no inputs: default to keep-going there too.
+      MAB_KEEP_GOING: ${{ github.event_name != 'workflow_dispatch' || inputs.keep_going }}
+      # The command that runs the tool; the standalone-executable step replaces it with the .exe.
+      MAB_CLI: media-autobuild
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,34 +62,119 @@ jobs:
       - name: Install media-autobuild
         shell: pwsh
         run: python -m pip install -e .
+      - name: Build the standalone executable
+        if: ${{ inputs.standalone_exe }}
+        shell: pwsh
+        # The PyInstaller command of release.yml. The rest of the job then plans, builds and
+        # packages with the single-file .exe, the way someone who downloaded a release does.
+        run: |
+          python -m pip install pyinstaller
+          pyinstaller --onefile --clean --name media-autobuild `
+            --paths src `
+            --add-data "src/media_autobuild/recipes;media_autobuild/recipes" `
+            src/media_autobuild/__main__.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed (exit $LASTEXITCODE)" }
+          New-Item -ItemType Directory -Force standalone | Out-Null
+          Copy-Item .\dist\media-autobuild.exe standalone\media-autobuild-windows-x86_64.exe
+          & .\standalone\media-autobuild-windows-x86_64.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "The standalone executable does not start" }
+          "MAB_CLI=$PWD\standalone\media-autobuild-windows-x86_64.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Locate MSYS2 root
+        shell: pwsh
+        run: |
+          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
+          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
+            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          }
+          Write-Host "MSYS2 root: $msysRoot"
+          "MAB_MSYS2_ROOT=$msysRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
       - name: Build selected profile end-to-end
         shell: pwsh
         run: |
-          $profile = "${{ inputs.profile || 'full' }}"
-          $toolchain = "${{ inputs.toolchain || 'ucrt64' }}"
-          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
-          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
-            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
-          }
-          media-autobuild plan --profile "$profile" --toolchain "$toolchain" --pacman
-          media-autobuild build --profile "$profile" --toolchain "$toolchain" --msys2-root "$msysRoot"
-      - name: Package portable zip
+          Write-Host "Running: $env:MAB_CLI"
+          & $env:MAB_CLI plan --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --pacman
+          $extra = @()
+          if ($env:MAB_KEEP_GOING -eq 'true') { $extra += '--keep-going' }
+          & $env:MAB_CLI build --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" @extra
+          if ($LASTEXITCODE -ne 0) { throw "media-autobuild build failed (exit $LASTEXITCODE)" }
+      # The two verification steps also run after a failed (keep-going) build: whatever was built is
+      # still checked, so one run reports as much as possible. The job fails either way.
+      - name: Package and verify binaries are self-contained
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          $profile = "${{ inputs.profile || 'full' }}"
-          $toolchain = "${{ inputs.toolchain || 'ucrt64' }}"
-          $msysRoot = "${{ steps.msys2.outputs.msys2-location }}"
-          if (-not (Test-Path "$msysRoot\usr\bin\bash.exe")) {
-            $msysRoot = Split-Path -Parent (Split-Path -Parent $msysRoot)
+          # --strict fails when a binary does not start, when FFmpeg silently dropped a requested
+          # feature, or when a static binary imports anything but Windows system DLLs.
+          & $env:MAB_CLI package --profile "$env:MAB_PROFILE" --toolchain "$env:MAB_TOOLCHAIN" --msys2-root "$env:MAB_MSYS2_ROOT" --strict -o "media-autobuild-$env:MAB_PROFILE-$env:MAB_TOOLCHAIN.zip"
+          if ($LASTEXITCODE -ne 0) { throw "Packaging / strict verification failed (exit $LASTEXITCODE)" }
+      - name: Register a software Vulkan driver for the tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: pwsh
+        # GitHub runners have neither a Vulkan runtime nor a GPU. MSYS2's loader DLL and Mesa's
+        # CPU driver (lavapipe) let the two steps below use Vulkan for real. A test fixture only:
+        # nothing of it is part of the build or the zip, which is why this step may fail.
+        run: |
+          $pkg = @{ ucrt64 = "mingw-w64-ucrt-x86_64"; mingw64 = "mingw-w64-x86_64"; clang64 = "mingw-w64-clang-x86_64" }[$env:MAB_TOOLCHAIN]
+          $env:MSYSTEM = $env:MAB_TOOLCHAIN.ToUpper()
+          & "$env:MAB_MSYS2_ROOT\usr\bin\bash.exe" -lc "pacman -S --needed --noconfirm $pkg-mesa $pkg-vulkan-loader"
+          if ($LASTEXITCODE -ne 0) { throw "Installing Mesa failed (exit $LASTEXITCODE)" }
+          $loader = "$env:MAB_MSYS2_ROOT\$env:MAB_TOOLCHAIN\bin\vulkan-1.dll"
+          $icd = "$env:MAB_MSYS2_ROOT\$env:MAB_TOOLCHAIN\share\vulkan\icd.d\lvp_icd.x86_64.json"
+          if (-not (Test-Path $loader) -or -not (Test-Path $icd)) { throw "The Vulkan loader or Mesa's lavapipe driver is missing" }
+          New-Item -Path "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Force | Out-Null
+          New-ItemProperty -Path "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name $icd -PropertyType DWord -Value 0 -Force | Out-Null
+          "MAB_VULKAN_RUNTIME=$loader" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Self-test the lazily bound Vulkan loader
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        # Static builds link a stand-in for the Vulkan loader that opens vulkan-1.dll on first use.
+        run: |
+          if (-not (Test-Path "out\lib\libvulkan-1.a")) {
+            Write-Host "This build has no Vulkan loader stand-in (profile without Vulkan, or a shared build)."
+            exit 0
           }
-          media-autobuild package --profile "$profile" --toolchain "$toolchain" --msys2-root "$msysRoot" -o "media-autobuild-$profile-$toolchain.zip"
-      - name: Upload build logs on failure
-        if: failure()
+          $env:MSYSTEM = $env:MAB_TOOLCHAIN.ToUpper()
+          $env:CHERE_INVOKING = "1"
+          $env:MAB_SELFTEST_DIR = ($env:RUNNER_TEMP -replace "\\", "/") + "/vulkan-selftest"
+          $real = if ($env:MAB_VULKAN_RUNTIME) { "`$MINGW_PREFIX/bin/vulkan-1.dll" } else { "" }
+          & "$env:MAB_MSYS2_ROOT\usr\bin\bash.exe" -lc "bash .github/scripts/vulkan_lazy_selftest.sh out $real"
+          if ($LASTEXITCODE -ne 0) { throw "The Vulkan loader self-test failed (exit $LASTEXITCODE)" }
+          # The test's vulkan-1.dll that refuses to load stands in for "no Vulkan runtime" below.
+          "MAB_VULKAN_BLOCKER=$env:RUNNER_TEMP\vulkan-selftest\none\vulkan-1.dll" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Smoke-test ffmpeg.exe outside MSYS2
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        # Runs every external encoder / filter the build contains on a second of synthetic input.
+        # The script starts ffmpeg.exe with only the Windows system directories on PATH, so the
+        # binary cannot be getting any DLL from MSYS2. The Vulkan checks run as the runner is,
+        # without a Vulkan runtime (the programs must say so, not crash) and with the loader DLL
+        # and driver registered above (Vulkan must then work).
+        run: |
+          $extra = @()
+          if (Test-Path "out\bin\mpv.com") { $extra += @("--mpv", "out\bin\mpv.com") }
+          if ($env:MAB_VULKAN_BLOCKER -and (Test-Path $env:MAB_VULKAN_BLOCKER)) { $extra += @("--vulkan-blocker", $env:MAB_VULKAN_BLOCKER) }
+          if ($env:MAB_VULKAN_RUNTIME) { $extra += @("--vulkan-runtime", $env:MAB_VULKAN_RUNTIME) }
+          python .github/scripts/ffmpeg_smoke.py out\bin\ffmpeg.exe @extra
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg smoke test failed (exit $LASTEXITCODE)" }
+      - name: Upload build logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
-          path: logs/*.log
+          path: |
+            logs/*.log
+            work/build/ffmpeg/ffbuild/config.log
           if-no-files-found: ignore
+      - name: Upload the standalone executable that drove this build
+        if: ${{ inputs.standalone_exe && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-autobuild-windows-exe
+          path: standalone/media-autobuild-windows-x86_64.exe
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload portable media zip
         if: success()
         uses: actions/upload-artifact@v4

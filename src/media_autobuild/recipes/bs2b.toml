@@ -1,0 +1,20 @@
+[recipe]
+name = "bs2b"
+version = "pacman"
+description = "Bauer stereophonic-to-binaural DSP"
+category = "audio-filter"
+license = "MIT"
+homepage = "https://bs2b.sourceforge.net/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libbs2b",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,20 @@
+[recipe]
+name = "libdvdnav"
+version = "pacman"
+description = "DVD navigation (dvdvideo demuxer)"
+category = "input"
+license = "GPL-2.0-or-later"
+homepage = "https://www.videolan.org/developers/libdvdnav.html"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = ["libdvdread"]
+optional = []
+pacman = [
+    "{mingw_prefix}-libdvdnav",
+]
+
+[build]
+system = "pacman"

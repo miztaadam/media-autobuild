@@ -1,0 +1,20 @@
+[recipe]
+name = "libvpl"
+version = "pacman"
+description = "Intel Video Processing Library dispatcher (QSV)"
+category = "hwaccel"
+license = "MIT"
+homepage = "https://github.com/intel/libvpl"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libvpl",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,36 @@
+[recipe]
+name = "librist"
+version = "git"
+description = "Reliable Internet Stream Transport (RIST) protocol library"
+category = "network"
+license = "BSD-2-Clause AND Apache-2.0 AND MIT"
+homepage = "https://code.videolan.org/rist/librist"
+produces = ["lib/librist.a", "lib/pkgconfig/librist.pc"]
+
+[source]
+type = "git"
+url = "https://code.videolan.org/rist/librist.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "meson"
+# The bundled mbedTLS / cJSON / lz4 sources are compiled into librist.a, so librist.pc lists only
+# Windows system libraries (the MSYS2 package's .pc hard-codes libmbedcrypto.dll.a).
+# have_mingw_pthreads is required for a static link next to winpthreads: without it librist ships
+# its own pthread_create/pthread_mutex_* shim under the very same symbol names.
+# prefer_static=false: nothing external is looked up, and with prefer_static meson resolves
+# ws2_32/iphlpapi/bcrypt to absolute <msys2>/lib/lib*.a paths and writes those into librist.pc.
+meson_flags = [
+    "-Dbuiltin_mbedtls=true",
+    "-Dbuiltin_cjson=true",
+    "-Dbuiltin_lz4=true",
+    "-Dhave_mingw_pthreads=true",
+    "-Dbuilt_tools=false",
+    "-Dtest=false",
+    "-Dprefer_static=false",
+]

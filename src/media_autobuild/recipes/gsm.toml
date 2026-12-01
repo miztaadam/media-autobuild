@@ -1,0 +1,20 @@
+[recipe]
+name = "gsm"
+version = "pacman"
+description = "GSM 06.10 full-rate speech codec"
+category = "audio-codec"
+license = "TU-Berlin-2.0"
+homepage = "https://www.quut.com/gsm/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-gsm",
+]
+
+[build]
+system = "pacman"

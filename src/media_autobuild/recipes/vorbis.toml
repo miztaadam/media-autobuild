@@ -10,6 +10,7 @@ produces = ["lib/libvorbis.a", "lib/libvorbisenc.a", "lib/pkgconfig/vorbis.pc"]
 [source]
 type = "git"
 url = "https://gitlab.xiph.org/xiph/vorbis.git"
+mirrors = ["https://github.com/xiph/vorbis.git"]
 ref = "HEAD"
 
 [dependencies]

@@ -13,7 +13,7 @@ url = "https://github.com/mpv-player/mpv.git"
 ref = "HEAD"
 
 [dependencies]
-required = ["ffmpeg", "libass", "libplacebo"]
+required = ["ffmpeg", "libass", "libplacebo", "vulkan"]
 optional = ["zimg", "webp"]
 pacman = [
     "{mingw_prefix}-luajit",
@@ -38,6 +38,18 @@ meson_flags = [
     "-Dmanpage-build=disabled",
     "-Dhtml-build=disabled",
     "-Dpdf-build=disabled",
+]
+# Static builds leave out what cannot be part of a self-contained mpv.exe:
+#  * vapoursynth: links the Python and VapourSynth DLLs (the MSYS2 package is installed for
+#    FFmpeg's VapourSynth demuxer headers, so Meson would auto-detect it);
+#  * libavdevice: it drags FFmpeg's capture/output device libraries into mpv, and the static
+#    OpenAL among them defines the same KSDATAFORMAT_SUBTYPE_* GUIDs as mpv's WASAPI output.
+# The Vulkan backend stays: static builds link the lazily bound loader of the vulkan recipe.
+static_flags = [
+    "-Dvapoursynth=disabled",
+    "-Dlibavdevice=disabled",
+    '"-Dc_link_args={meson_static_link_args}"',
+    '"-Dcpp_link_args={meson_static_link_args}"',
 ]
 gpl_flags = ["-Dgpl=true"]
 

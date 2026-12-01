@@ -128,7 +128,14 @@ def generate_lockfile(
         if not commit:
             if from_local:
                 continue
-            commit = resolve_remote_commit(recipe.source.url, recipe.source.ref)
+            urls = (recipe.source.url, *recipe.source.mirrors)
+            for idx, url in enumerate(urls):
+                try:
+                    commit = resolve_remote_commit(url, recipe.source.ref)
+                    break
+                except LockError:
+                    if idx == len(urls) - 1:
+                        raise
         lock.entries[recipe.name] = LockedEntry(
             name=recipe.name,
             url=recipe.source.url,

@@ -1,0 +1,38 @@
+[recipe]
+name = "tesseract"
+version = "git"
+description = "Tesseract OCR engine library (FFmpeg ocr filter)"
+category = "filter"
+license = "Apache-2.0"
+homepage = "https://github.com/tesseract-ocr/tesseract"
+produces = ["lib/libtesseract55.a", "lib/pkgconfig/tesseract.pc", "include/tesseract/capi.h"]
+
+[source]
+type = "git"
+url = "https://github.com/tesseract-ocr/tesseract.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["leptonica"]
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DLeptonica_DIR={prefix}/lib/cmake/leptonica",
+    "-DBUILD_TRAINING_TOOLS=OFF",
+    "-DBUILD_TESTS=OFF",
+    "-DDISABLE_CURL=ON",
+    "-DDISABLE_ARCHIVE=ON",
+    "-DDISABLE_TIFF=ON",
+    "-DGRAPHICS_DISABLED=ON",
+    "-DOPENMP_BUILD=OFF",
+    "-DENABLE_LTO=OFF",
+    "-DENABLE_NATIVE=OFF",
+    "-DENABLE_CCACHE=OFF",
+    "-DCMAKE_CXX_FLAGS=-DTESSERACT_DISABLE_DEBUG_FONTS",
+]
+
+[build.pc_fixups]
+"tesseract.pc" = ["-lstdc++", "-lws2_32"]

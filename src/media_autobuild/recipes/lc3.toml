@@ -1,0 +1,20 @@
+[recipe]
+name = "lc3"
+version = "pacman"
+description = "LC3 / LC3plus Bluetooth LE Audio codec"
+category = "audio-codec"
+license = "Apache-2.0"
+homepage = "https://github.com/google/liblc3"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-liblc3",
+]
+
+[build]
+system = "pacman"

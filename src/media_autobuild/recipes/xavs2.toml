@@ -1,0 +1,30 @@
+[recipe]
+name = "xavs2"
+version = "git"
+description = "AVS2-P2/IEEE1857.4 video encoder library (xavs2)"
+category = "video-codec"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/pkuvcl/xavs2"
+produces = ["lib/libxavs2.a", "lib/pkgconfig/xavs2.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/pkuvcl/xavs2.git"
+ref = "HEAD"
+subdir = "build/linux"
+shallow = false
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-nasm"]
+
+[build]
+system = "autotools"
+out_of_tree = false
+configure_flags = [
+    "--host={host}",
+    "--disable-cli",
+    "--enable-pic",
+    "--extra-cflags=-Wno-error=incompatible-pointer-types",
+]

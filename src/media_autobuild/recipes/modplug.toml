@@ -1,0 +1,20 @@
+[recipe]
+name = "modplug"
+version = "pacman"
+description = "ModPlug tracker module decoding"
+category = "audio-codec"
+license = "Unlicense"
+homepage = "http://modplug-xmms.sourceforge.net/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libmodplug",
+]
+
+[build]
+system = "pacman"

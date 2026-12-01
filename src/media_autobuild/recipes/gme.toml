@@ -1,0 +1,21 @@
+[recipe]
+name = "gme"
+version = "pacman"
+description = "Game Music Emu (video game music formats)"
+category = "audio-codec"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/libgme/game-music-emu"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libgme",
+    "{mingw_prefix}-zlib",
+]
+
+[build]
+system = "pacman"

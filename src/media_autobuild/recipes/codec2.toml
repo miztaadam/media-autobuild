@@ -1,0 +1,35 @@
+[recipe]
+name = "codec2"
+version = "git"
+description = "Codec 2 low-bitrate speech codec (libcodec2)"
+category = "audio-codec"
+license = "LGPL-2.1-only"
+homepage = "https://github.com/drowe67/codec2"
+produces = ["lib/libcodec2.a", "include/codec2/codec2.h", "lib/pkgconfig/codec2.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/drowe67/codec2.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "custom"
+# Plain CMake, but spelled out as custom commands for two upstream reasons:
+#  * there is no switch for the ~45 command line tools/demos, so only the "codec2" target is built
+#    (it still builds and runs the generate_codebook host program);
+#  * on Windows the default install component runs cmake/GetDependencies.cmake, which includes a
+#    file that is not in the repository (cmake/GetPrerequisites.cmake) and aborts the install.
+#    The lib / dev / codec2_devel components hold the archive, the headers and codec2.pc.
+#  * codec2 and Speex share their LSP code and both export lpc_to_lsp / lsp_to_lpc, which makes a
+#    static link that contains both libraries fail with "multiple definition"; codec2's copies are
+#    renamed at compile time (they are internal, FFmpeg never calls them).
+custom_commands = [
+    'cmake -G Ninja -S "{src}" -B "{build}" -DCMAKE_INSTALL_PREFIX="{prefix}" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS={cmake_shared} -DUNITTEST=OFF -DLPCNET=OFF -DCMAKE_C_FLAGS="-Dlpc_to_lsp=codec2_lpc_to_lsp -Dlsp_to_lpc=codec2_lsp_to_lpc"',
+    'cmake --build "{build}" --target codec2 -j {jobs}',
+    'cmake --install "{build}" --component lib && cmake --install "{build}" --component dev && cmake --install "{build}" --component codec2_devel',
+]

@@ -161,7 +161,7 @@ def run_wizard(
                 r.name,
                 r.category,
                 r.license,
-                "yes" if r.name in config.optional_deps else "no",
+                "yes" if (config.all_optional or r.name in config.optional_deps) else "no",
                 r.description,
             ]
             for r in (registry.get(n) for n in all_optional)
@@ -170,15 +170,18 @@ def run_wizard(
         print_fn(format_table(["Recipe", "Category", "License", "Selected", "Description"], rows))
         raw_opt = _prompt_text(
             "Comma-separated optional recipes (or 'all' / 'none')",
-            ",".join(n for n in config.optional_deps if n in all_optional),
+            "all" if config.all_optional else ",".join(n for n in config.optional_deps if n in all_optional),
             input_fn=input_fn,
         )
         if raw_opt.lower() == "all":
-            config.optional_deps = all_optional
+            config.all_optional = True
+            config.optional_deps = []
         elif raw_opt.lower() == "none":
+            config.all_optional = False
             config.optional_deps = []
         else:
             chosen = [x.strip() for x in raw_opt.split(",") if x.strip()]
+            config.all_optional = False
             config.optional_deps = [x for x in chosen if x in registry]
 
     # 5. Paths & build settings
@@ -210,6 +213,7 @@ def run_wizard(
         enabled_optional=config.optional_deps,
         disabled=config.disabled_deps,
         license_tier=config.license,
+        include_all_optional=config.all_optional,
     )
 
     print_fn("")

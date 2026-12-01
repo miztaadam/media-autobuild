@@ -10,6 +10,7 @@ produces = ["lib/libfreetype.a", "lib/pkgconfig/freetype2.pc"]
 [source]
 type = "git"
 url = "https://gitlab.freedesktop.org/freetype/freetype.git"
+mirrors = ["https://github.com/freetype/freetype.git"]
 ref = "HEAD"
 
 [dependencies]

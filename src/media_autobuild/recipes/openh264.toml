@@ -1,0 +1,20 @@
+[recipe]
+name = "openh264"
+version = "pacman"
+description = "Cisco OpenH264 encoder/decoder"
+category = "video-codec"
+license = "BSD-2-Clause"
+homepage = "https://www.openh264.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-openh264",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,21 @@
+[recipe]
+name = "libdvdread"
+version = "pacman"
+description = "DVD-Video filesystem reading"
+category = "input"
+license = "GPL-2.0-or-later"
+homepage = "https://www.videolan.org/developers/libdvdnav.html"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libdvdread",
+    "{mingw_prefix}-libdvdcss",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,32 @@
+[recipe]
+name = "pocketsphinx"
+version = "last-pre-1.0"
+description = "CMU PocketSphinx speech recogniser (pre-5.0 API that FFmpeg's asr filter is written against)"
+category = "audio-filter"
+license = "BSD-2-Clause"
+homepage = "https://github.com/cmusphinx/pocketsphinx"
+produces = ["lib/libpocketsphinx.a", "lib/pkgconfig/pocketsphinx.pc", "include/pocketsphinx/pocketsphinx.h"]
+
+[source]
+type = "git"
+url = "https://github.com/cmusphinx/pocketsphinx.git"
+ref = "last-pre-1.0"
+
+[dependencies]
+required = ["sphinxbase"]
+optional = []
+pacman = []
+
+[build]
+system = "autotools"
+pre_configure = [
+    'cd "{src}" && autoreconf -fi',
+]
+configure_flags = [
+    "--host={host}",
+    "--enable-static",
+    "--disable-shared",
+    "--without-python",
+    "ac_cv_prog_HAVE_DOXYGEN=no",
+    "--with-sphinxbase=auto",
+]

@@ -1,0 +1,32 @@
+[recipe]
+name = "qrencode"
+version = "git"
+description = "QR Code encoding library (libqrencode)"
+category = "filter"
+license = "LGPL-2.1-or-later"
+homepage = "https://fukuchi.org/works/qrencode/"
+produces = ["lib/libqrencode.a", "lib/pkgconfig/libqrencode.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/fukuchi/libqrencode.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# Library only: the qrencode CLI is the sole user of libpng, the tests the sole user of iconv/SDL.
+cmake_flags = [
+    "-DWITH_TOOLS=NO",
+    "-DWITH_TESTS=NO",
+    "-DWITHOUT_PNG=YES",
+]
+
+# The RS-ECC table cache is guarded by a pthread mutex (winpthreads); CMake finds pthread_create
+# without an explicit library on MSYS2, so upstream leaves Libs.private empty.
+[build.pc_fixups]
+"libqrencode.pc" = ["-lpthread"]

@@ -1,0 +1,20 @@
+[recipe]
+name = "cuda-llvm"
+version = "pacman"
+description = "clang as build-time CUDA kernel compiler for the *_cuda filters (scale_cuda, overlay_cuda, ...)"
+category = "hwaccel"
+license = "Apache-2.0"
+homepage = "https://llvm.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = ["ffnvcodec"]
+optional = []
+pacman = [
+    "{mingw_prefix}-clang",
+]
+
+[build]
+system = "pacman"

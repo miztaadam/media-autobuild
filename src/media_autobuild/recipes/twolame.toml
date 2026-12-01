@@ -1,0 +1,20 @@
+[recipe]
+name = "twolame"
+version = "pacman"
+description = "MPEG Audio Layer II encoder"
+category = "audio-codec"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.twolame.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-twolame",
+]
+
+[build]
+system = "pacman"

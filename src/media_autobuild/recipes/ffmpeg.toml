@@ -5,11 +5,13 @@ description = "Complete cross-platform multimedia framework (ffmpeg, ffprobe, li
 category = "application"
 license = "LGPL-2.1-or-later"
 homepage = "https://ffmpeg.org/"
-produces = ["bin/ffmpeg.exe", "bin/ffprobe.exe", "lib/pkgconfig/libavcodec.pc"]
+# ffplay.exe is only built when the sdl2 recipe is enabled.
+produces = ["bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/ffplay.exe", "lib/pkgconfig/libavcodec.pc"]
 
 [source]
 type = "git"
 url = "https://git.ffmpeg.org/ffmpeg.git"
+mirrors = ["https://github.com/FFmpeg/FFmpeg.git"]
 ref = "HEAD"
 
 [dependencies]
@@ -36,37 +38,131 @@ optional = [
     "vidstab",
     "vmaf",
     "srt",
+    "davs2",
+    "xavs2",
+    "uavs3d",
+    "vvenc",
+    "xevd",
+    "xeve",
+    "oapv",
+    "svtjpegxs",
+    "lcevc-dec",
+    "chromaprint",
+    "librist",
+    "rabbitmq-c",
+    "aribcaption",
+    "qrencode",
+    "quirc",
+    "codec2",
+    "ilbc",
+    "flite",
+    "whisper",
+    "sdl2",
+    "opencl",
+    "avisynth",
+    "lensfun",
+    "astcenc",
+    "tesseract",
+    "pocketsphinx",
+    "opencolorio",
+    "zeromq",
+    "libjxl",
+    "gmp",
+    "lcms2",
+    "snappy",
+    "fontconfig",
+    "fribidi",
+    "libbluray",
+    "libcaca",
+    "libdvdread",
+    "libdvdnav",
+    "aribb24",
+    "openjpeg",
+    "zvbi",
+    "rav1e",
+    "xvid",
+    "amf",
+    "libvpl",
+    "libva",
+    "vulkan",
+    "libcdio",
+    "gme",
+    "modplug",
+    "openmpt",
+    "opencore-amr",
+    "lame",
+    "shine",
+    "theora",
+    "twolame",
+    "vo-amrwbenc",
+    "gsm",
+    "lc3",
+    "speex",
+    "ladspa",
+    "bs2b",
+    "mysofa",
+    "rubberband",
+    "kvazaar",
+    "openh264",
+    "xavs",
+    "libssh",
+    "openal",
+    "curl",
+    "cairo",
+    "frei0r",
+    "vapoursynth",
+    "cuda-llvm",
 ]
 pacman = [
     "{mingw_prefix}-nasm",
     "{mingw_prefix}-zlib",
     "{mingw_prefix}-bzip2",
+    "{mingw_prefix}-xz",
     "{mingw_prefix}-libiconv",
     "{mingw_prefix}-libxml2",
-    "{mingw_prefix}-openssl",
 ]
 
 [build]
 system = "autotools"
+# Nothing is auto-detected: every external library is switched on explicitly by its recipe below,
+# so a stray MSYS2 package can never leak a DLL dependency into the binaries.
 configure_flags = [
     "--arch=x86_64",
     "--target-os=mingw32",
-    "--pkg-config-flags=--static",
-    "--enable-static",
-    "--disable-shared",
+    "--disable-autodetect",
     "--disable-doc",
     "--disable-debug",
     "--enable-version3",
+    "--disable-w32threads",
+    "--enable-pthreads",
     "--enable-schannel",
-    "--enable-d3d11va",
-    "--enable-dxva2",
     "--enable-mediafoundation",
+    "--enable-d3d11va",
+    "--enable-d3d12va",
+    "--enable-dxva2",
+    "--enable-zlib",
+    "--enable-bzlib",
+    "--enable-lzma",
+    "--enable-iconv",
     "--enable-libxml2",
+]
+static_flags = [
+    "--pkg-config-flags=--static",
+    "--enable-static",
+    "--disable-shared",
+    "--extra-cflags=-DLIBXML_STATIC",
+    "--extra-ldflags='{static_ldflags}'",
+    "--extra-libs='{static_extra_libs}'",
+]
+shared_flags = [
+    "--disable-static",
+    "--enable-shared",
 ]
 gpl_flags = ["--enable-gpl"]
 nonfree_flags = ["--enable-nonfree"]
 
 [build.dep_flags]
+# --- built from source by media-autobuild recipes ---
 ffnvcodec = ["--enable-ffnvcodec", "--enable-nvenc", "--enable-nvdec", "--enable-cuvid"]
 x264 = ["--enable-libx264"]
 x265 = ["--enable-libx265"]
@@ -76,15 +172,93 @@ aom = ["--enable-libaom"]
 vpx = ["--enable-libvpx"]
 opus = ["--enable-libopus"]
 vorbis = ["--enable-libvorbis"]
-fdk-aac = ["--enable-libfdk-aac"]
+fdk-aac = ["--enable-libfdk-aac", "--enable-libfdk-xhe-aac"]
 flac = ["--enable-encoder=flac", "--enable-decoder=flac"]
 webp = ["--enable-libwebp"]
 freetype = ["--enable-libfreetype"]
 harfbuzz = ["--enable-libharfbuzz"]
 libass = ["--enable-libass"]
-libplacebo = ["--enable-libplacebo"]
+# FFmpeg's libplacebo filter is built on its Vulkan support, so libplacebo switches that on too
+# (the vulkan recipe is one of libplacebo's requirements).
+libplacebo = ["--enable-libplacebo", "--enable-vulkan"]
 zimg = ["--enable-libzimg"]
 soxr = ["--enable-libsoxr"]
 vidstab = ["--enable-libvidstab"]
 vmaf = ["--enable-libvmaf"]
 srt = ["--enable-libsrt"]
+davs2 = ["--enable-libdavs2"]
+xavs2 = ["--enable-libxavs2"]
+uavs3d = ["--enable-libuavs3d"]
+vvenc = ["--enable-libvvenc"]
+xevd = ["--enable-libxevd"]
+xeve = ["--enable-libxeve"]
+oapv = ["--enable-liboapv"]
+svtjpegxs = ["--enable-libsvtjpegxs"]
+"lcevc-dec" = ["--enable-liblcevc-dec"]
+chromaprint = ["--enable-chromaprint"]
+librist = ["--enable-librist"]
+"rabbitmq-c" = ["--enable-librabbitmq"]
+aribcaption = ["--enable-libaribcaption"]
+qrencode = ["--enable-libqrencode"]
+quirc = ["--enable-libquirc"]
+codec2 = ["--enable-libcodec2"]
+ilbc = ["--enable-libilbc"]
+flite = ["--enable-libflite"]
+whisper = ["--enable-whisper"]
+sdl2 = ["--enable-sdl2"]
+opencl = ["--enable-opencl"]
+avisynth = ["--enable-avisynth"]
+lensfun = ["--enable-liblensfun"]
+astcenc = ["--enable-libastcenc"]
+tesseract = ["--enable-libtesseract"]
+pocketsphinx = ["--enable-pocketsphinx"]
+opencolorio = ["--enable-libopencolorio"]
+zeromq = ["--enable-libzmq"]
+libjxl = ["--enable-libjxl"]
+
+# --- static libraries provided by MSYS2 packages ---
+gmp = ["--enable-gmp"]
+lcms2 = ["--enable-lcms2"]
+snappy = ["--enable-libsnappy"]
+fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
+fribidi = ["--enable-libfribidi"]
+libbluray = ["--enable-libbluray", "--extra-libs='-lintl -liconv'"]
+libcaca = ["--enable-libcaca"]
+libdvdread = ["--enable-libdvdread"]
+libdvdnav = ["--enable-libdvdnav"]
+aribb24 = ["--enable-libaribb24", "--extra-libs='-lpng16 -lz'"]
+openjpeg = ["--enable-libopenjpeg"]
+zvbi = ["--enable-libzvbi"]
+rav1e = ["--enable-librav1e"]
+xvid = ["--enable-libxvid"]
+amf = ["--enable-amf"]
+libvpl = ["--enable-libvpl"]
+libva = ["--enable-vaapi"]
+vulkan = ["--enable-vulkan"]
+libcdio = ["--enable-libcdio"]
+gme = ["--enable-libgme"]
+modplug = ["--enable-libmodplug", "--extra-cflags=-DMODPLUG_STATIC"]
+openmpt = ["--enable-libopenmpt"]
+opencore-amr = ["--enable-libopencore-amrnb", "--enable-libopencore-amrwb"]
+lame = ["--enable-libmp3lame", "--extra-libs='-lmpg123 -lshlwapi'"]
+shine = ["--enable-libshine"]
+theora = ["--enable-libtheora"]
+twolame = ["--enable-libtwolame", "--extra-cflags=-DLIBTWOLAME_STATIC"]
+vo-amrwbenc = ["--enable-libvo-amrwbenc"]
+gsm = ["--enable-libgsm"]
+lc3 = ["--enable-liblc3"]
+speex = ["--enable-libspeex"]
+ladspa = ["--enable-ladspa"]
+bs2b = ["--enable-libbs2b"]
+mysofa = ["--enable-libmysofa", "--extra-cflags=-DMYSOFA_STATIC"]
+rubberband = ["--enable-librubberband"]
+kvazaar = ["--enable-libkvazaar", "--extra-cflags=-DKVZ_STATIC_LIB"]
+openh264 = ["--enable-libopenh264"]
+xavs = ["--enable-libxavs"]
+libssh = ["--enable-libssh", "--extra-cflags=-DLIBSSH_STATIC", "--extra-libs='-lssl -lcrypto -lz -lws2_32 -lcrypt32 -lbcrypt -liphlpapi -luser32 -ladvapi32'"]
+openal = ["--enable-openal", "--extra-libs='-lwinmm -lole32 -lavrt -luuid'"]
+curl = ["--enable-libcurl"]
+cairo = ["--enable-cairo", "--extra-cflags=-DCAIRO_WIN32_STATIC_BUILD", "--extra-libs='-lintl -liconv'"]
+frei0r = ["--enable-frei0r"]
+vapoursynth = ["--enable-vapoursynth"]
+"cuda-llvm" = ["--enable-cuda-llvm"]

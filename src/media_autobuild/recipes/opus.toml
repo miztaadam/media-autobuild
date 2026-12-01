@@ -10,6 +10,7 @@ produces = ["lib/libopus.a", "lib/pkgconfig/opus.pc"]
 [source]
 type = "git"
 url = "https://gitlab.xiph.org/xiph/opus.git"
+mirrors = ["https://github.com/xiph/opus.git"]
 ref = "HEAD"
 shallow = false
 

@@ -1,0 +1,20 @@
+[recipe]
+name = "frei0r"
+version = "pacman"
+description = "frei0r video effect plugin host header"
+category = "filter"
+license = "GPL-2.0-or-later"
+homepage = "https://frei0r.dyne.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-frei0r-plugins",
+]
+
+[build]
+system = "pacman"

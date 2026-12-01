@@ -1,0 +1,22 @@
+[recipe]
+name = "rubberband"
+version = "pacman"
+description = "Rubber Band time-stretching and pitch-shifting"
+category = "audio-filter"
+license = "GPL-2.0-or-later"
+homepage = "https://breakfastquay.com/rubberband/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-rubberband",
+    "{mingw_prefix}-fftw",
+    "{mingw_prefix}-libsamplerate",
+]
+
+[build]
+system = "pacman"

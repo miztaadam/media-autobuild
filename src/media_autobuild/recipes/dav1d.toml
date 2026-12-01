@@ -10,6 +10,7 @@ produces = ["lib/libdav1d.a", "lib/pkgconfig/dav1d.pc"]
 [source]
 type = "git"
 url = "https://code.videolan.org/videolan/dav1d.git"
+mirrors = ["https://github.com/videolan/dav1d.git"]
 ref = "HEAD"
 
 [dependencies]

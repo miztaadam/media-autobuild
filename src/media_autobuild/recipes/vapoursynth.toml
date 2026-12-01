@@ -1,0 +1,20 @@
+[recipe]
+name = "vapoursynth"
+version = "pacman"
+description = "VapourSynth script demuxer headers (runtime loaded)"
+category = "input"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.vapoursynth.com/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-vapoursynth",
+]
+
+[build]
+system = "pacman"

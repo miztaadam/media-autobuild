@@ -1,0 +1,20 @@
+[recipe]
+name = "libcaca"
+version = "pacman"
+description = "Colour ASCII-art output device"
+category = "device"
+license = "WTFPL"
+homepage = "http://caca.zoy.org/wiki/libcaca"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libcaca",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,22 @@
+[recipe]
+name = "aribb24"
+version = "pacman"
+description = "ARIB STD-B24 caption decoding"
+category = "subtitles"
+license = "LGPL-3.0-or-later"
+homepage = "https://github.com/nkoriyama/aribb24"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-aribb24",
+    "{mingw_prefix}-libpng",
+    "{mingw_prefix}-zlib",
+]
+
+[build]
+system = "pacman"

@@ -1,0 +1,34 @@
+[recipe]
+name = "sphinxbase"
+version = "git"
+description = "CMU Sphinx base library (pre-5.0 API that FFmpeg's asr filter is written against)"
+category = "audio-filter"
+license = "BSD-2-Clause"
+homepage = "https://github.com/cmusphinx/sphinxbase"
+produces = ["lib/libsphinxbase.a", "lib/libsphinxad.a", "lib/pkgconfig/sphinxbase.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/cmusphinx/sphinxbase.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["bison"]
+
+[build]
+system = "autotools"
+pre_configure = [
+    'cd "{src}" && autoreconf -fi',
+]
+configure_flags = [
+    "--host={host}",
+    "--enable-static",
+    "--disable-shared",
+    "--without-python",
+    "ac_cv_prog_HAVE_DOXYGEN=no",
+]
+
+[build.pc_fixups]
+"sphinxbase.pc" = ["-lwinmm"]
