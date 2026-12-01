@@ -43,6 +43,7 @@ VIDEO_ENCODERS: dict[str, list[str]] = {
     "libx264": [],
     "libx265": [],
     "libsvt_hevc": [],
+    "libsvt_vp9": [],
     "libsvtav1": [],
     "libaom-av1": ["-cpu-used", "8"],
     "librav1e": ["-speed", "10"],
