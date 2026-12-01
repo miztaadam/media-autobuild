@@ -42,6 +42,7 @@ AUDIO_SRC = ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration
 VIDEO_ENCODERS: dict[str, list[str]] = {
     "libx264": [],
     "libx265": [],
+    "libsvt_hevc": [],
     "libsvtav1": [],
     "libaom-av1": ["-cpu-used", "8"],
     "librav1e": ["-speed", "10"],

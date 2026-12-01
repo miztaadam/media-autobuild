@@ -693,3 +693,20 @@ def test_wizard_all_keyword_selects_every_optional_library(tmp_path: Path) -> No
     preview = "\n".join(captured)
     assert "lame" in preview and "xvid" in preview
     assert BuildConfig.load(tmp_path / "wizard.toml").all_optional is True
+
+
+def test_ffmpeg_is_patched_only_for_the_libraries_that_need_it(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    plan = _full_plan(engine)
+    ffmpeg = plan.recipes["ffmpeg"]
+    with_all = engine.render_commands(ffmpeg, Path("src"), Path("bld"), plan.active_deps_for("ffmpeg"))
+    configure = next(i for i, c in enumerate(with_all) if "/configure" in c)
+    # Pristine sources first, then one patch per library, all before configure.
+    assert with_all[0].startswith('git -C "src" reset --hard -q')
+    patches = [c for c in with_all[:configure] if "apply" in c]
+    assert len(patches) == 2 and all("curl -fsSL" in c for c in patches)
+    assert "--enable-libsvthevc" in with_all[configure] and "--enable-libvvdec" in with_all[configure]
+
+    without = engine.render_commands(ffmpeg, Path("src"), Path("bld"), ["x264"])
+    assert not any("apply" in c for c in without)
+    assert "--enable-libsvthevc" not in "\n".join(without)
