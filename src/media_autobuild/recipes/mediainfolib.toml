@@ -1,0 +1,31 @@
+[recipe]
+name = "mediainfolib"
+version = "git"
+description = "MediaInfoLib: technical and tag information about media files (library behind mediainfo)"
+category = "misc"
+license = "BSD-2-Clause"
+homepage = "https://mediaarea.net/MediaInfo"
+produces = ["lib/libmediainfo.a", "lib/pkgconfig/libmediainfo.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/MediaArea/MediaInfoLib.git"
+ref = "HEAD"
+subdir = "Project/CMake"
+
+[dependencies]
+required = ["zenlib"]
+optional = []
+pacman = ["{mingw_prefix}-zlib"]
+
+[build]
+system = "cmake"
+pre_configure = [
+    'sed -i -E "s/,0+([1-9])/,\1/g" "{src}/../../Source/MediaInfoDLL/MediaInfoDLL.rc"',
+]
+cmake_flags = [
+    "-DBUILD_ZLIB=OFF",
+    "-DBUILD_ZENLIB=OFF",
+    "-DZLIB_USE_STATIC_LIBS=ON",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_CURL=ON",
+]

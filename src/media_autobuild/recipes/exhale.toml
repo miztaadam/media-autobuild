@@ -1,0 +1,24 @@
+[recipe]
+name = "exhale"
+version = "git"
+description = "exhale: open-source xHE-AAC (USAC) encoder"
+category = "tool"
+license = "LicenseRef-exhale"
+homepage = "https://gitlab.com/ecodis/exhale"
+produces = ["bin/exhale.exe"]
+
+[source]
+type = "git"
+url = "https://gitlab.com/ecodis/exhale.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"',
+]

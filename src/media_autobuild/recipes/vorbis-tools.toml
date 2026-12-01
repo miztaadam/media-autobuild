@@ -1,0 +1,47 @@
+[recipe]
+name = "vorbis-tools"
+version = "git"
+description = "vorbis-tools: oggenc and oggdec command-line Ogg Vorbis encoder/decoder"
+category = "tool"
+license = "GPL-2.0-or-later"
+homepage = "https://xiph.org/vorbis/"
+produces = ["bin/oggenc.exe", "bin/oggdec.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/xiph/vorbis-tools.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["vorbis", "flac"]
+optional = []
+pacman = ["{mingw_prefix}-libogg", "{mingw_prefix}-libiconv"]
+
+[build]
+system = "autotools"
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdxq',
+    'curl -fsSL --retry 3 -o "{build}/0001-getopt-just-remove-it.patch" https://raw.githubusercontent.com/m-ab-s/mabs-patches/master/vorbis-tools/0001-getopt-just-remove-it.patch',
+    'git -C "{src}" apply "{build}/0001-getopt-just-remove-it.patch"',
+    'cd "{src}" && autoreconf -fi',
+]
+configure_flags = [
+    "--disable-ogg123",
+    "--disable-vorbiscomment",
+    "--disable-vcut",
+    "--disable-ogginfo",
+    "--disable-nls",
+    "--without-speex",
+    "--without-kate",
+    "'PKG_CONFIG=pkg-config --static'",
+    "'CFLAGS=-O2 -pipe -I{prefix}/include -DFLAC__NO_DLL'",
+]
+make_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+install_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+static_flags = [
+    "'LDFLAGS=-L{prefix}/lib {static_ldflags}'",
+]

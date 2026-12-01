@@ -1,0 +1,39 @@
+[recipe]
+name = "jq"
+version = "git"
+description = "jq: command-line JSON processor"
+category = "tool"
+license = "MIT"
+homepage = "https://jqlang.org/"
+produces = ["bin/jq.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/jqlang/jq.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["bison", "flex", "{mingw_prefix}-oniguruma"]
+
+[build]
+system = "autotools"
+pre_configure = [
+    'cd "{src}" && autoreconf -fi',
+]
+configure_flags = [
+    "--enable-static",
+    "--disable-shared",
+    "--enable-all-static",
+    "--enable-pthread-tls",
+    "--enable-maintainer-mode",
+    "--disable-docs",
+    "--disable-valgrind",
+    "--with-oniguruma=yes",
+    "CFLAGS='-O2 -pipe -D_POSIX_C_SOURCE -DONIG_STATIC'",
+    "YFLAGS='--warnings=no-yacc'",
+]
+static_flags = [
+    "'LDFLAGS=-L{prefix}/lib {static_ldflags}'",
+]

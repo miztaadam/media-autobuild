@@ -1,0 +1,41 @@
+[recipe]
+name = "mediainfo"
+version = "git"
+description = "MediaInfo CLI: technical and tag information about media files"
+category = "tool"
+license = "BSD-2-Clause"
+homepage = "https://mediaarea.net/MediaInfo"
+produces = ["bin/mediainfo.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/MediaArea/MediaInfo.git"
+ref = "HEAD"
+subdir = "Project/GNU/CLI"
+
+[dependencies]
+required = ["zenlib", "mediainfolib"]
+optional = []
+pacman = ["{mingw_prefix}-zlib"]
+
+[build]
+system = "autotools"
+out_of_tree = false
+pre_configure = [
+    'git -C "{src}" clean -fdxq .',
+    'cd "{src}" && autoreconf -fi',
+]
+configure_flags = [
+    "--enable-staticlibs",
+    "--disable-shared",
+    "--enable-static",
+]
+make_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+install_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+static_flags = [
+    "'LDFLAGS=-L{prefix}/lib {static_ldflags}'",
+]

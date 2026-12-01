@@ -1,0 +1,27 @@
+[recipe]
+name = "faac"
+version = "git"
+description = "FAAC AAC encoder (faac) and companion command-line tools"
+category = "tool"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/FreewareAdvancedAudio/faac"
+produces = ["bin/faac.exe", "bin/faad.exe", "bin/faam.exe", "bin/faar.exe", "lib/libfaac.a"]
+
+[source]
+type = "git"
+url = "https://github.com/FreewareAdvancedAudio/faac.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "meson"
+meson_flags = [
+    "-Dfrontend-static=true",
+]
+static_flags = [
+    '"-Dc_link_args={meson_static_link_args}"',
+]

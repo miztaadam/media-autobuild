@@ -20,6 +20,15 @@ TOOL_TARGETS: tuple[str, ...] = (
     "gifski",
     "dovi_tool",
     "hdr10plus_tool",
+    "jo",
+    "jq",
+    "faac",
+    "exhale",
+    "fdkaac",
+    "opus-tools",
+    "vorbis-tools",
+    "sox",
+    "mediainfo",
 )
 
 # Run-time plug-in DLLs (recipes with category "plugin"): shipped next to the programs, which load

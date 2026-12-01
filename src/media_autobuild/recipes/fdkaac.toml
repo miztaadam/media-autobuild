@@ -1,0 +1,27 @@
+[recipe]
+name = "fdkaac"
+version = "git"
+description = "fdkaac: command-line AAC encoder frontend for libfdk-aac (nonfree)"
+category = "tool"
+license = "nonfree"
+homepage = "https://github.com/nu774/fdkaac"
+produces = ["bin/fdkaac.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/nu774/fdkaac.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["fdk-aac"]
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DFDKAAC_BUILD_FDK_AAC=OFF",
+]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"',
+]
