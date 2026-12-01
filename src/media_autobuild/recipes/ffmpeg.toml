@@ -291,15 +291,16 @@ vapoursynth = ["--enable-vapoursynth"]
 # disable the library (disabled_deps) until its patch is updated.
 [build.dep_pre_configure]
 "svt-hevc" = [
-    'curl -fsSL --retry 3 -o "{build}/svt-hevc.patch" "https://raw.githubusercontent.com/1480c1/SVT-HEVC/master/ffmpeg_plugin/master-0001-lavc-svt_hevc-add-libsvt-hevc-encoder-wrapper.patch" && git -C "{src}" apply "{build}/svt-hevc.patch"',
+    'curl -fsSL --retry 3 -o "{build}/svt-hevc.patch" "https://raw.githubusercontent.com/1480c1/SVT-HEVC/master/ffmpeg_plugin/master-0001-lavc-svt_hevc-add-libsvt-hevc-encoder-wrapper.patch" && patch -p1 -F2 -d "{src}" < "{build}/svt-hevc.patch"',
 ]
-# One configure hunk of the SVT-VP9 patch no longer matches line for line (its neighbours changed
-# upstream), so it is applied with GNU patch's context fuzz instead of git apply.
+# The patches touch the same places in configure and allcodecs.c, and one SVT-VP9 hunk no longer
+# matches upstream line for line, so all three are applied with GNU patch's context fuzz (git apply
+# insists on exact context and fails as soon as another patch inserted a neighbouring line).
 "svt-vp9" = [
     'curl -fsSL --retry 3 -o "{build}/svt-vp9.patch" "https://raw.githubusercontent.com/1480c1/SVT-VP9/master/ffmpeg_plugin/master-0001-Add-ability-for-ffmpeg-to-run-svt-vp9.patch" && patch -p1 -F2 -d "{src}" < "{build}/svt-vp9.patch"',
 ]
 vvdec = [
-    'curl -fsSL --retry 3 -o "{build}/vvdec.patch" "https://raw.githubusercontent.com/wiki/fraunhoferhhi/vvdec/data/patch/v9-libvvdec.patch" && git -C "{src}" apply "{build}/vvdec.patch"',
+    'curl -fsSL --retry 3 -o "{build}/vvdec.patch" "https://raw.githubusercontent.com/wiki/fraunhoferhhi/vvdec/data/patch/v9-libvvdec.patch" && patch -p1 -F2 -d "{src}" < "{build}/vvdec.patch"',
 ]
 # The DeckLink headers media-autobuild_suite ships are the current SDK, which already contains
 # what FFmpeg includes from the separate v14.2.1 compatibility header.

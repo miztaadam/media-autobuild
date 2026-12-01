@@ -705,8 +705,8 @@ def test_ffmpeg_is_patched_only_for_the_libraries_that_need_it(tmp_path: Path) -
     assert with_all[0].startswith('git -C "src" reset --hard -q')
     patches = [c for c in with_all[:configure] if c.startswith("curl -fsSL")]
     assert len(patches) == 3
-    assert sum("git -C" in c and " apply " in c for c in patches) == 2  # svt-hevc, vvdec
-    assert sum("patch -p1 -F2" in c for c in patches) == 1  # svt-vp9: one hunk needs fuzz
+    # GNU patch with fuzz: the three patches insert lines next to each other.
+    assert all("patch -p1 -F2" in c for c in patches)
     for flag in ("--enable-libsvthevc", "--enable-libvvdec", "--enable-libsvtvp9"):
         assert flag in with_all[configure], flag
 
