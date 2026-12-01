@@ -1,0 +1,41 @@
+[recipe]
+name = "gpac"
+version = "git"
+description = "GPAC multimedia framework: MP4Box and gpac command-line programs (static build)"
+category = "tool"
+license = "LGPL-2.1-or-later"
+homepage = "https://gpac.io"
+produces = ["bin/MP4Box.exe", "bin/gpac.exe", "lib/libgpac_static.a"]
+
+[source]
+type = "git"
+url = "https://github.com/gpac/gpac.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["freetype"]
+optional = []
+pacman = [
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-libpng",
+    "{mingw_prefix}-libmad",
+    "{mingw_prefix}-xvidcore",
+    "{mingw_prefix}-nghttp2",
+    "{mingw_prefix}-libcaca",
+]
+
+# gpac links its dependencies after "-L<MSYS2>/lib" from pkg-config, so a library present in both
+# MSYS2 and the prefix (freetype) would come from MSYS2; CC carries the prefix lib dir first.
+[build]
+system = "custom"
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq',
+    '''cd "{src}" && git grep -PIl "\xC2\xA0" | xargs -r sed -i 's/\xC2\xA0/ /g' ''',
+    '''cd "{src}" && find . -name "Makefile" -exec grep -q rpath {{}} \; -exec sed -i '/^LINKFLAGS.*-rpath/s/^/#/' {{}} +''',
+]
+custom_commands = [
+    'cd "{build}" && CC="gcc -L{prefix}/lib" "{src}/configure" --prefix="{prefix}" --static-bin --static-build --static-modules',
+    'cd "{build}" && make -j{jobs}',
+    'cd "{build}" && make install-lib',
+    'mkdir -p "{prefix}/bin" && cp "{build}/bin/gcc/MP4Box.exe" "{build}/bin/gcc/gpac.exe" "{prefix}/bin/"',
+]

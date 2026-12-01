@@ -1,0 +1,46 @@
+[recipe]
+name = "jpegli"
+version = "git"
+description = "Google jpegli JPEG encoder/decoder: cjpegli and djpegli command-line programs"
+category = "tool"
+license = "BSD-3-Clause"
+homepage = "https://github.com/google/jpegli"
+produces = ["bin/cjpegli.exe", "bin/djpegli.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/google/jpegli.git"
+ref = "HEAD"
+submodules = true
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-lcms2",
+    "{mingw_prefix}-libpng",
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-giflib",
+    "{mingw_prefix}-libjpeg-turbo",
+]
+
+# HWY_ENABLE_INSTALL=OFF keeps the bundled highway submodule (an older version) from overwriting the
+# highway recipe's libhwy.a/headers in the shared prefix.
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_TESTING=OFF",
+    "-DJPEGLI_ENABLE_BENCHMARK=OFF",
+    "-DJPEGLI_ENABLE_DOXYGEN=OFF",
+    "-DJPEGLI_ENABLE_FUZZERS=OFF",
+    "-DJPEGLI_ENABLE_JNI=OFF",
+    "-DJPEGLI_ENABLE_MANPAGES=OFF",
+    "-DJPEGLI_ENABLE_OPENEXR=OFF",
+    "-DJPEGLI_ENABLE_SJPEG=OFF",
+    "-DJPEGLI_ENABLE_SKCMS=OFF",
+    "-DJPEGLI_FORCE_SYSTEM_LCMS2=ON",
+    "-DJPEGLI_STATIC=ON",
+    "-DJPEGLI_ENABLE_TOOLS=ON",
+    "-DHWY_ENABLE_INSTALL=OFF",
+]
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']

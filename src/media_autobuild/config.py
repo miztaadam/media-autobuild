@@ -29,6 +29,13 @@ TOOL_TARGETS: tuple[str, ...] = (
     "vorbis-tools",
     "sox",
     "mediainfo",
+    "svt-vp9",
+    "xvc",
+    "uvg266",
+    "jpegli",
+    "libavif",
+    "gpac",
+    "l-smash",
 )
 
 # Run-time plug-in DLLs (recipes with category "plugin"): shipped next to the programs, which load

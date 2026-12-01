@@ -1,0 +1,26 @@
+[recipe]
+name = "svt-vp9"
+version = "git"
+description = "Scalable Video Technology VP9 encoder (SVT-VP9) with its SvtVp9EncApp command-line program"
+category = "tool"
+license = "BSD-2-Clause-Patent"
+homepage = "https://github.com/OpenVisualCloud/SVT-VP9"
+produces = ["bin/SvtVp9EncApp.exe", "lib/libSvtVp9Enc.a", "lib/pkgconfig/SvtVp9Enc.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/OpenVisualCloud/SVT-VP9.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-yasm"]
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DUNIX=OFF",
+    "-DBUILD_APP=ON",
+]
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']

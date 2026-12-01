@@ -1,0 +1,46 @@
+[recipe]
+name = "xvc"
+version = "git"
+description = "xvc video codec: xvcenc encoder and xvcdec decoder command-line programs"
+category = "tool"
+license = "LGPL-2.1-or-later"
+homepage = "https://github.com/divideon/xvc"
+produces = ["bin/xvcenc.exe", "bin/xvcdec.exe", "lib/libxvcenc.a", "lib/libxvcdec.a"]
+
+[source]
+type = "git"
+url = "https://github.com/divideon/xvc.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq',
+    'git -C "{src}" apply "{build}/stdint.patch"',
+]
+cmake_flags = [
+    "-DBUILD_TESTS=OFF",
+    "-DENABLE_ASSERTIONS=OFF",
+]
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']
+
+# Same change as media-autobuild_suite's https://github.com/divideon/xvc/compare/master...1480c1:xvc:stdint.patch
+[build.files]
+"stdint.patch" = """
+diff --git a/src/xvc_common_lib/cu_types.h b/src/xvc_common_lib/cu_types.h
+--- a/src/xvc_common_lib/cu_types.h
++++ b/src/xvc_common_lib/cu_types.h
+@@ -23,6 +23,7 @@
+ #define XVC_COMMON_LIB_CU_TYPES_H_
+ 
+ #include <cstdint>
++#include <array>
+ 
+ namespace xvc {
+ 
+"""

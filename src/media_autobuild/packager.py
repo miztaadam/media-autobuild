@@ -478,10 +478,18 @@ def package_build(
     result.dlls = staged_dlls
 
     if verify:
+        # Some programs write files next to themselves when they first run (gpac's GPAC.cfg,
+        # Storage/, ...); whatever the checks leave behind must not end up in the archive.
+        before = set(staging.iterdir())
         for exe in staged_bins:
             run_ok = verify_binary(exe)
             static_ok = True if (include_dlls or not config.static_libs) else (exe.name not in result.non_system_dlls)
             result.verified[exe.name] = run_ok and static_ok
+        for leftover in set(staging.iterdir()) - before:
+            if leftover.is_dir():
+                shutil.rmtree(leftover, ignore_errors=True)
+            else:
+                leftover.unlink(missing_ok=True)
 
     manifest_lines = [
         "media-autobuild portable package",

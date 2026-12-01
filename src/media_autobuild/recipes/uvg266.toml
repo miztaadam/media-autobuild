@@ -1,0 +1,31 @@
+[recipe]
+name = "uvg266"
+version = "git"
+description = "Ultra Video Group open-source VVC/H.266 encoder (uvg266) command-line program"
+category = "tool"
+license = "BSD-3-Clause"
+homepage = "https://github.com/ultravideo/uvg266"
+produces = ["bin/uvg266.exe", "lib/libuvg266.a", "lib/pkgconfig/uvg266.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/ultravideo/uvg266.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq',
+    '''sed -i 's;UVG_STATIC_LIB.*;& || defined(__MINGW32__);' "{src}/src/uvg266.h"''',
+]
+cmake_flags = [
+    "-DUVG_BUILD_TESTS=OFF",
+    "-DUVG_BUILD_SHARED=OFF",
+    "-DUVG_BUILD_STATIC=ON",
+]
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']
