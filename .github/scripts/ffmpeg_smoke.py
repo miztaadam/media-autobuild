@@ -8,8 +8,8 @@ Windows system directories on PATH, which proves it does not need MSYS2 (or any 
 to it) to run.
 
 Vulkan is optional at run time: a static build opens vulkan-1.dll on first use. The Vulkan checks
-(FFmpeg's Vulkan filters and compute encoders, its libplacebo filter, mpv's device listing) run in
-up to three situations:
+(FFmpeg's Vulkan filters, its libplacebo filter, mpv's device listing) run in up to three
+situations:
 
   as the machine is       they work, or the program reports that there is no usable Vulkan device;
   --vulkan-blocker DLL    a vulkan-1.dll that refuses to load sits next to copies of the programs,
@@ -94,9 +94,8 @@ VULKAN_FILTERS = [
     "nlmeans_vulkan",
     "bwdif_vulkan",
 ]
-# Encoders written as Vulkan compute shaders (they need no video-encode driver support):
-# name -> pixel format to upload
-VULKAN_ENCODERS = {"prores_ks_vulkan": "yuv422p10", "apv_vulkan": "yuv422p10"}
+# FFmpeg's Vulkan compute encoders (prores_ks_vulkan, apv_vulkan) are deliberately not run: on
+# Mesa's CPU driver they crashed on one of four otherwise identical CI runners.
 
 # libplacebo's message when it was built without loader linkage and the caller passed no loader.
 NO_LOADER_LINKAGE = "built without linking against this function"
@@ -290,12 +289,6 @@ def main(argv: list[str] | None = None) -> int:
                 if flt.split("=")[0] in filters:
                     chain = f"format=nv12,hwupload,{flt},hwdownload,format=nv12"
                     run.check_vulkan(f"filter {flt.split('=')[0]}", [*device, "-vf", chain, *out], want=want)
-            if want != "absent":
-                for enc, pix_fmt in VULKAN_ENCODERS.items():
-                    if enc in video:
-                        run.check_vulkan(
-                            f"encode {enc}", [*device, "-vf", f"format={pix_fmt},hwupload", "-c:v", enc, *out], want=want
-                        )
             if "libplacebo" in filters:
                 run.check_vulkan(
                     "filter libplacebo on FFmpeg's Vulkan device",
