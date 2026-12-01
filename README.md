@@ -2,16 +2,16 @@
 
 Declarative Windows (**MSYS2 / MinGW-w64**) media build suite in pure Python 3.11+.
 
-Build static or shared **FFmpeg**, **mpv**, and 99 supporting codec, subtitle, filter, GPU, capture and
+Build static or shared **FFmpeg**, **mpv**, and 101 supporting codec, subtitle, filter, GPU, capture and
 streaming libraries from clean, auditable TOML recipes — orchestrated by a topological DAG dependency resolver
 and an interactive terminal wizard. The `ffmpeg-full` profile produces a self-contained `ffmpeg.exe` in the spirit
-of the gyan.dev "full" builds: 98 library recipes behind 97 FFmpeg `--enable-*` switches, all
+of the gyan.dev "full" builds: 100 library recipes behind 98 FFmpeg `--enable-*` switches, all
 linked statically.
 
 ## Features
 
 - **Zero runtime dependencies** — pure Python 3.11+ standard library (`tomllib`, `argparse`, `subprocess`, `concurrent.futures`).
-- **101 declarative TOML recipes** — 56 built from upstream source, 45 backed by MSYS2's prebuilt *static* packages (see [Bundled Recipes](#bundled-recipes-101)).
+- **103 declarative TOML recipes** — 56 built from upstream source, 47 backed by MSYS2's prebuilt *static* packages (see [Bundled Recipes](#bundled-recipes-103)).
 - **Truly static binaries** — static builds link every library statically; `package --strict` proves it by auditing the PE import table (only Windows system DLLs allowed — no MinGW runtime, no `vulkan-1.dll`, no `OpenCL.dll`).
 - **DAG dependency resolver** — Kahn's algorithm wave scheduling (parallelizes independent leaf builds), explicit DFS cycle detection, license ceiling enforcement (`lgpl` / `gpl` / `nonfree`), ASCII dependency tree, and Graphviz DOT export.
 - **MSYS2 / MinGW-w64 native integration** — supports `ucrt64` (default), `mingw64`, and `clang64` subsystems with automatic Windows-to-POSIX path conversion, `PKG_CONFIG_PATH` wiring, `pacman --needed` dependency installation, and `doctor` diagnostics.
@@ -54,7 +54,7 @@ media-autobuild wizard
 # Or generate a config file from a profile
 media-autobuild init --profile standard
 
-# Inspect all 101 bundled recipes
+# Inspect all 103 bundled recipes
 media-autobuild recipes
 media-autobuild recipes ffmpeg
 
@@ -112,8 +112,8 @@ FFmpeg features that are deliberately not enabled:
 
 | Feature | Reason |
 | --- | --- |
-| `gnutls`, `openssl`, `mbedtls`, `libtls` | FFmpeg allows a single TLS backend; Windows SChannel is used (no extra library, uses the system certificate store). |
-| `gcrypt`, `librtmp` | `gmp` already provides the RTMPE crypto; FFmpeg's native RTMP implementation is used instead of librtmp. |
+| `schannel`, `openssl`, `mbedtls`, `libtls` | FFmpeg allows a single TLS backend; GnuTLS is used (it reads the Windows certificate store). |
+| `gcrypt` | `gmp` already provides the RTMPE crypto. |
 | `libmfx` | Mutually exclusive with `libvpl`, its successor. |
 | `lv2`, `libjack`, `libopencv`, `libonnxruntime` | MSYS2 ships these as DLLs only, so they cannot be part of a static binary. |
 | `libtensorflow`, `libopenvino`, `libtorch` | Not packaged for MSYS2. |
@@ -125,18 +125,18 @@ FFmpeg features that are deliberately not enabled:
 
 | Profile | License | Targets | Recipes | Description |
 | --- | --- | --- | --- | --- |
-| `minimal` | `gpl` | `ffmpeg` | 6 | Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs |
-| `standard` | `gpl` | `ffmpeg`, `mpv` | 20 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
-| `full` | `nonfree` | `ffmpeg`, `mpv` | 101 | Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac |
-| `streaming` | `nonfree` | `ffmpeg` | 10 | FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking |
-| `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 20 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
-| `ffmpeg-full` | `gpl` | `ffmpeg` | 99 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
+| `minimal` | `gpl` | `ffmpeg` | 7 | Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs |
+| `standard` | `gpl` | `ffmpeg`, `mpv` | 21 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
+| `full` | `nonfree` | `ffmpeg`, `mpv` | 103 | Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac |
+| `streaming` | `nonfree` | `ffmpeg` | 11 | FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking |
+| `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 21 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
+| `ffmpeg-full` | `gpl` | `ffmpeg` | 101 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
 
 `full` and `ffmpeg-full` set `all_optional = true`, i.e. every library the license ceiling allows; the other
 profiles list their libraries explicitly. Individual libraries can always be dropped with `disabled_deps` in
 `media-autobuild.toml`.
 
-## Bundled Recipes (101)
+## Bundled Recipes (103)
 
 ### Built from source (56)
 
@@ -199,7 +199,7 @@ profiles list their libraries explicitly. Individual libraries can always be dro
 | `xevd` | video-codec | cmake | BSD-3-Clause | `--enable-libxevd` |
 | `xeve` | video-codec | cmake | BSD-3-Clause | `--enable-libxeve` |
 
-### Static libraries from MSYS2 packages (45)
+### Static libraries from MSYS2 packages (47)
 
 These recipes use `system = "pacman"`: the library comes from MSYS2's prebuilt package (which ships a static
 `.a`), is installed with the rest of the pacman dependencies and is linked statically. They take part in the
@@ -242,6 +242,8 @@ in `--recipes-dir` overrides them.
 | `vapoursynth` | input | vapoursynth | LGPL-2.1-or-later | `--enable-vapoursynth` |
 | `gmp` | misc | gmp | LGPL-3.0-or-later | `--enable-gmp` |
 | `curl` | network | curl | curl | `--enable-libcurl` |
+| `gnutls` | network | gnutls, nettle, libtasn1, libidn2, libunistring, brotli, zstd, gmp | LGPL-2.1-or-later | - |
+| `librtmp` | network | rtmpdump, gnutls, nettle | LGPL-2.1-or-later | `--enable-librtmp` |
 | `libssh` | network | libssh, openssl, zlib | LGPL-2.1-or-later | `--enable-libssh` |
 | `aribb24` | subtitles | aribb24, libpng, zlib | LGPL-3.0-or-later | `--enable-libaribb24` |
 | `fontconfig` | subtitles | fontconfig, expat, gettext-runtime, libiconv | MIT | `--enable-libfontconfig` |

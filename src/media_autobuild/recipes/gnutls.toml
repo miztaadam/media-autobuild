@@ -1,0 +1,27 @@
+[recipe]
+name = "gnutls"
+version = "pacman"
+description = "GnuTLS, the TLS library FFmpeg uses for https, tls, rtmps and friends"
+category = "network"
+license = "LGPL-2.1-or-later"
+homepage = "https://www.gnutls.org/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-gnutls",
+    "{mingw_prefix}-nettle",
+    "{mingw_prefix}-libtasn1",
+    "{mingw_prefix}-libidn2",
+    "{mingw_prefix}-libunistring",
+    "{mingw_prefix}-brotli",
+    "{mingw_prefix}-zstd",
+    "{mingw_prefix}-gmp",
+]
+
+[build]
+system = "pacman"

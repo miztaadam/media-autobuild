@@ -15,7 +15,9 @@ mirrors = ["https://github.com/FFmpeg/FFmpeg.git"]
 ref = "HEAD"
 
 [dependencies]
-required = []
+# gnutls: FFmpeg links exactly one TLS library; GnuTLS (as in the gyan.dev and
+# media-autobuild_suite builds) reads the Windows certificate store.
+required = ["gnutls"]
 optional = [
     "ffnvcodec",
     "x264",
@@ -68,6 +70,7 @@ optional = [
     "zeromq",
     "libjxl",
     "gmp",
+    "librtmp",
     "lcms2",
     "snappy",
     "fontconfig",
@@ -135,7 +138,7 @@ configure_flags = [
     "--enable-version3",
     "--disable-w32threads",
     "--enable-pthreads",
-    "--enable-schannel",
+    "--enable-gnutls",
     "--enable-mediafoundation",
     "--enable-d3d11va",
     "--enable-d3d12va",
@@ -218,6 +221,7 @@ libjxl = ["--enable-libjxl"]
 
 # --- static libraries provided by MSYS2 packages ---
 gmp = ["--enable-gmp"]
+librtmp = ["--enable-librtmp"]
 lcms2 = ["--enable-lcms2"]
 snappy = ["--enable-libsnappy"]
 fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
