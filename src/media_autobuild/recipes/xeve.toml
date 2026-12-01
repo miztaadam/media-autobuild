@@ -5,7 +5,7 @@ description = "eXtra-fast Essential Video Encoder, MPEG-5 EVC main profile (xeve
 category = "video-codec"
 license = "BSD-3-Clause"
 homepage = "https://github.com/mpeg5/xeve"
-produces = ["lib/libxeve.a", "lib/pkgconfig/xeve.pc"]
+produces = ["lib/libxeve.a", "lib/pkgconfig/xeve.pc", "bin/xeve_app.exe"]
 
 [source]
 type = "git"
@@ -22,9 +22,12 @@ system = "cmake"
 cmake_flags = [
     "-DSET_PROF=MAIN",
 ]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
+]
 post_install = [
     'mv -f "{prefix}/lib/xeve/libxeve.a" "{prefix}/lib/libxeve.a"',
-    'rm -rf "{prefix}/lib/xeve" "{prefix}/lib/libxeve.dll.a" "{prefix}/bin/libxeve.dll" "{prefix}/bin/xeve_app.exe"',
+    'rm -rf "{prefix}/lib/xeve" "{prefix}/lib/libxeve.dll.a" "{prefix}/bin/libxeve.dll"',
 ]
 
 [build.pc_replacements."xeve.pc"]

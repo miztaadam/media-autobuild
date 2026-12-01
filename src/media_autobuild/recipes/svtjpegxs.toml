@@ -5,7 +5,7 @@ description = "Scalable Video Technology for JPEG XS encoder/decoder library (SV
 category = "video-codec"
 license = "BSD-2-Clause-Patent"
 homepage = "https://github.com/OpenVisualCloud/SVT-JPEG-XS"
-produces = ["lib/libSvtJpegxs.a", "lib/pkgconfig/SvtJpegxs.pc"]
+produces = ["lib/libSvtJpegxs.a", "lib/pkgconfig/SvtJpegxs.pc", "bin/SvtJpegxsEncApp.exe", "bin/SvtJpegxsDecApp.exe"]
 
 [source]
 type = "git"
@@ -20,7 +20,10 @@ pacman = ["{mingw_prefix}-nasm"]
 [build]
 system = "cmake"
 cmake_flags = [
-    "-DBUILD_APPS=OFF",
+    "-DBUILD_APPS=ON",
     "-DBUILD_TESTING=OFF",
     "-DJPEGXS_LTO=OFF",
+]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
 ]

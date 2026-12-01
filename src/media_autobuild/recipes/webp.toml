@@ -5,7 +5,7 @@ description = "WebP image encoder and decoder library (libwebp)"
 category = "image-codec"
 license = "BSD-3-Clause"
 homepage = "https://developers.google.com/speed/webp"
-produces = ["lib/libwebp.a", "lib/pkgconfig/libwebp.pc"]
+produces = ["lib/libwebp.a", "lib/pkgconfig/libwebp.pc", "bin/cwebp.exe", "bin/dwebp.exe", "bin/img2webp.exe", "bin/webpmux.exe", "bin/webpinfo.exe"]
 
 [source]
 type = "git"
@@ -22,12 +22,19 @@ pacman = []
 system = "cmake"
 cmake_flags = [
     "-DWEBP_BUILD_ANIM_UTILS=OFF",
-    "-DWEBP_BUILD_CWEBP=OFF",
-    "-DWEBP_BUILD_DWEBP=OFF",
+    "-DWEBP_BUILD_CWEBP=ON",
+    "-DWEBP_BUILD_DWEBP=ON",
     "-DWEBP_BUILD_GIF2WEBP=OFF",
-    "-DWEBP_BUILD_IMG2WEBP=OFF",
+    "-DWEBP_BUILD_IMG2WEBP=ON",
     "-DWEBP_BUILD_VWEBP=OFF",
-    "-DWEBP_BUILD_WEBPINFO=OFF",
-    "-DWEBP_BUILD_WEBPMUX=OFF",
+    "-DWEBP_BUILD_WEBPINFO=ON",
+    "-DWEBP_BUILD_WEBPMUX=ON",
     "-DWEBP_BUILD_EXTRAS=OFF",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_TIFF=ON",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON",
+]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
 ]

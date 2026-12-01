@@ -5,7 +5,7 @@ description = "Open Advanced Professional Video (APV) codec library (openapv)"
 category = "video-codec"
 license = "BSD-3-Clause"
 homepage = "https://github.com/AcademySoftwareFoundation/openapv"
-produces = ["lib/liboapv.a", "lib/pkgconfig/oapv.pc"]
+produces = ["lib/liboapv.a", "lib/pkgconfig/oapv.pc", "bin/oapv_app_enc.exe", "bin/oapv_app_dec.exe"]
 
 [source]
 type = "git"
@@ -22,5 +22,8 @@ system = "cmake"
 cmake_flags = [
     "-DOAPV_BUILD_STATIC_LIB=ON",
     "-DOAPV_BUILD_SHARED_LIB=OFF",
-    "-DOAPV_BUILD_APPS=OFF",
+    "-DOAPV_BUILD_APPS=ON",
+]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
 ]

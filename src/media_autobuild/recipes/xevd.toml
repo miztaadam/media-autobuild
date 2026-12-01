@@ -5,7 +5,7 @@ description = "eXtra-fast Essential Video Decoder, MPEG-5 EVC main profile (xevd
 category = "video-codec"
 license = "BSD-3-Clause"
 homepage = "https://github.com/mpeg5/xevd"
-produces = ["lib/libxevd.a", "lib/pkgconfig/xevd.pc"]
+produces = ["lib/libxevd.a", "lib/pkgconfig/xevd.pc", "bin/xevd_app.exe"]
 
 [source]
 type = "git"
@@ -22,9 +22,12 @@ system = "cmake"
 cmake_flags = [
     "-DSET_PROF=MAIN",
 ]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
+]
 post_install = [
     'mv -f "{prefix}/lib/xevd/libxevd.a" "{prefix}/lib/libxevd.a"',
-    'rm -rf "{prefix}/lib/xevd" "{prefix}/lib/libxevd.dll.a" "{prefix}/bin/libxevd.dll" "{prefix}/bin/xevd_app.exe"',
+    'rm -rf "{prefix}/lib/xevd" "{prefix}/lib/libxevd.dll.a" "{prefix}/bin/libxevd.dll"',
 ]
 
 [build.pc_replacements."xevd.pc"]

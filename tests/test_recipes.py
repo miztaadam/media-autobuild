@@ -1,6 +1,6 @@
 """Validation tests for the bundled declarative TOML recipes."""
 
-from media_autobuild.config import PLUGIN_TARGETS, TOOL_TARGETS
+from media_autobuild.config import CODEC_PROGRAM_TARGETS, PLUGIN_TARGETS, TOOL_TARGETS
 from media_autobuild.dag import DependencyGraph
 from media_autobuild.models import LicenseTier
 from media_autobuild.registry import RecipeRegistry
@@ -57,7 +57,7 @@ def test_full_graph_is_acyclic_and_resolves_every_recipe() -> None:
     registry = RecipeRegistry.load_default()
     dag = DependencyGraph(registry)
     plan = dag.resolve(
-        ["ffmpeg", "mpv", *TOOL_TARGETS, *PLUGIN_TARGETS],
+        ["ffmpeg", "mpv", *TOOL_TARGETS, *CODEC_PROGRAM_TARGETS, *PLUGIN_TARGETS],
         license_tier=LicenseTier.NONFREE,
         include_all_optional=True,
     )
@@ -131,3 +131,11 @@ def test_every_plugin_recipe_is_shipped_by_the_full_profile() -> None:
     assert plugins == set(PLUGIN_TARGETS)
     for name in plugins:
         assert any(p.startswith("bin/") and p.endswith(".dll") for p in registry.get(name).produces), name
+
+
+def test_codec_program_targets_declare_their_programs() -> None:
+    registry = RecipeRegistry.load_default()
+    for name in CODEC_PROGRAM_TARGETS:
+        recipe = registry.get(name)
+        assert recipe.category != "tool", f"{name}: list it in TOOL_TARGETS instead"
+        assert any(p.startswith("bin/") and p.endswith(".exe") for p in recipe.produces), name

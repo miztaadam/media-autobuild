@@ -5,7 +5,7 @@ description = "H.264/MPEG-4 AVC video encoder library and CLI"
 category = "video-codec"
 license = "GPL-2.0-or-later"
 homepage = "https://www.videolan.org/developers/x264.html"
-produces = ["lib/libx264.a", "lib/pkgconfig/x264.pc"]
+produces = ["lib/libx264.a", "lib/pkgconfig/x264.pc", "bin/x264.exe"]
 
 [source]
 type = "git"
@@ -22,7 +22,6 @@ system = "autotools"
 configure_flags = [
     "--host={host}",
     "--enable-static",
-    "--disable-cli",
     "--enable-strip",
     "--bit-depth=all",
     "--chroma-format=all",

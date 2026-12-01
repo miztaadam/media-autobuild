@@ -127,7 +127,7 @@ FFmpeg features that are deliberately not enabled:
 | --- | --- | --- | --- | --- |
 | `minimal` | `gpl` | `ffmpeg` | 7 | Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs |
 | `standard` | `gpl` | `ffmpeg`, `mpv` | 21 | Balanced FFmpeg + mpv with modern video, audio, and subtitle stack |
-| `full` | `nonfree` | `ffmpeg`, `mpv`, `ripgrep`, `dssim`, `gifski`, `dovi_tool`, `hdr10plus_tool`, `jo`, `jq`, `faac`, `exhale`, `fdkaac`, `opus-tools`, `vorbis-tools`, `sox`, `mediainfo`, `svt-vp9`, `xvc`, `uvg266`, `jpegli`, `libavif`, `gpac`, `l-smash`, `libaacs`, `libbdplus` | 134 | Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools |
+| `full` | `nonfree` | `ffmpeg`, `mpv`, `ripgrep`, `dssim`, `gifski`, `dovi_tool`, `hdr10plus_tool`, `jo`, `jq`, `faac`, `exhale`, `fdkaac`, `opus-tools`, `vorbis-tools`, `sox`, `mediainfo`, `svt-vp9`, `xvc`, `uvg266`, `jpegli`, `libavif`, `gpac`, `l-smash`, `x264`, `x265`, `aom`, `dav1d`, `svt-av1`, `svt-hevc`, `vvenc`, `vvdec`, `xavs2`, `davs2`, `xeve`, `xevd`, `oapv`, `svtjpegxs`, `libjxl`, `webp`, `flac`, `vmaf`, `mpeghdec`, `libaacs`, `libbdplus` | 134 | Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools |
 | `streaming` | `nonfree` | `ffmpeg` | 11 | FFmpeg tuned for live streaming, NVENC, SRT, and quality benchmarking |
 | `lgpl` | `lgpl` | `ffmpeg`, `mpv` | 21 | Redistributable LGPL-only FFmpeg + mpv without GPL/nonfree codecs |
 | `ffmpeg-full` | `gpl` | `ffmpeg` | 104 | gyan.dev-style full static FFmpeg: every GPL-compatible library, nothing nonfree |
