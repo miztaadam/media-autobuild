@@ -262,8 +262,9 @@ py -m pytest
 
 The **Full MSYS2 Build** GitHub Actions workflow builds a profile end to end on Windows, runs
 `package --strict`, and then encodes test clips with the produced `ffmpeg.exe` using only `System32` on `PATH`.
-It also exercises Vulkan both ways: as the runner is (no Vulkan runtime: the programs have to say so and carry
-on) and with a loader DLL plus Mesa's software driver registered (Vulkan has to work).
+It also runs the Vulkan paths (FFmpeg's `libplacebo` filter, mpv's device listing) in three situations: as the
+runner is, without a Vulkan runtime (the programs have to report that, not crash), and with a loader DLL plus
+Mesa's software driver registered (Vulkan has to work).
 
 ## License
 

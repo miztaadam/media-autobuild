@@ -3,16 +3,19 @@
  * importing vulkan-1.dll. Built and run by vulkan_lazy_selftest.sh.
  *
  * Compiled with -DMOCK_LOADER this file is a mock vulkan-1.dll whose functions report the
- * arguments they received. Compiled without, it is the test program:
+ * arguments they received, with -DBLOCKED_LOADER a vulkan-1.dll that refuses to load. Compiled
+ * without either, it is the test program:
  *
  *   selftest.exe mock   The mock DLL sits next to the program. Every argument register, the
  *                       stack arguments and the return value must survive both the first call
  *                       (which binds the function) and later calls (which go straight to it).
- *   selftest.exe none   No Vulkan DLL next to the program. Without a Vulkan runtime on the
- *                       machine the functions must fail the way a loader without drivers does;
- *                       with one, the real loader must answer.
- *   selftest.exe real   A real loader is reachable and a driver is installed: an instance and a
- *                       logical device must come up through the lazily bound functions.
+ *   selftest.exe none   The DLL that refuses to load sits next to the program. Windows stops
+ *                       searching there, so the machine looks like one without a Vulkan runtime:
+ *                       the functions must fail the way a loader without drivers does.
+ *   selftest.exe system Nothing next to the program: whatever the machine has. A system loader
+ *                       must answer; without one this is the same as "none".
+ *   selftest.exe real   A real loader is next to the program and a driver is installed: an
+ *                       instance and a logical device must come up.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -22,7 +25,17 @@
 #define MOCK_VERSION 0x00abcdefu
 #define MOCK_POINTER ((void *) (uintptr_t) 0x1122334455667788ull)
 
-#ifdef MOCK_LOADER
+#if defined(BLOCKED_LOADER)
+
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
+{
+    (void) instance;
+    (void) reason;
+    (void) reserved;
+    return FALSE; /* LoadLibrary fails, and Windows does not look for another vulkan-1.dll */
+}
+
+#elif defined(MOCK_LOADER)
 
 __declspec(dllexport) int32_t vkEnumerateInstanceVersion(uint32_t *version)
 {
@@ -114,7 +127,7 @@ static void test_mock(void)
 
 static void test_without_runtime(void)
 {
-    printf("no Vulkan runtime on this machine:\n");
+    printf("no Vulkan runtime:\n");
 
     uint32_t version = 0, count = 99;
     check(vkEnumerateInstanceVersion(&version) == VK_SUCCESS && version == VK_HEADER_VERSION_COMPLETE,
@@ -141,7 +154,7 @@ static void test_without_runtime(void)
 
 static void test_with_runtime(int need_driver)
 {
-    printf(need_driver ? "real Vulkan loader and driver:\n" : "this machine has a Vulkan runtime:\n");
+    printf(need_driver ? "real Vulkan loader and driver:\n" : "the Vulkan runtime of this machine:\n");
 
     uint32_t version = 0;
     check(vkEnumerateInstanceVersion(&version) == VK_SUCCESS && version >= VK_API_VERSION_1_0,
@@ -201,18 +214,20 @@ int main(int argc, char **argv)
 
     if (!strcmp(mode, "mock")) {
         test_mock();
-    } else if (!strcmp(mode, "none")) {
+    } else if (!strcmp(mode, "none") || !strcmp(mode, "system")) {
         /* The same lookup the lazy loader does, to know which behaviour to expect. */
         HMODULE runtime = LoadLibraryExW(L"vulkan-1.dll", NULL,
                                          LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (runtime)
+        if (!runtime)
+            test_without_runtime();
+        else if (!strcmp(mode, "system"))
             test_with_runtime(0);
         else
-            test_without_runtime();
+            check(0, "the vulkan-1.dll that refuses to load hides the system's loader");
     } else if (!strcmp(mode, "real")) {
         test_with_runtime(1);
     } else {
-        fprintf(stderr, "usage: %s mock|none|real\n", argv[0]);
+        fprintf(stderr, "usage: %s mock|none|system|real\n", argv[0]);
         return 2;
     }
 

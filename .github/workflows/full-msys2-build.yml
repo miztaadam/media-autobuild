@@ -112,20 +112,24 @@ jobs:
           }
           $env:MSYSTEM = $env:MAB_TOOLCHAIN.ToUpper()
           $env:CHERE_INVOKING = "1"
+          $env:MAB_SELFTEST_DIR = ($env:RUNNER_TEMP -replace "\\", "/") + "/vulkan-selftest"
           $real = if ($env:MAB_VULKAN_RUNTIME) { "`$MINGW_PREFIX/bin/vulkan-1.dll" } else { "" }
           & "$env:MAB_MSYS2_ROOT\usr\bin\bash.exe" -lc "bash .github/scripts/vulkan_lazy_selftest.sh out $real"
           if ($LASTEXITCODE -ne 0) { throw "The Vulkan loader self-test failed (exit $LASTEXITCODE)" }
+          # The test's vulkan-1.dll that refuses to load stands in for "no Vulkan runtime" below.
+          "MAB_VULKAN_BLOCKER=$env:RUNNER_TEMP\vulkan-selftest\none\vulkan-1.dll" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Smoke-test ffmpeg.exe outside MSYS2
         if: ${{ !cancelled() }}
         shell: pwsh
         # Runs every external encoder / filter the build contains on a second of synthetic input.
         # The script starts ffmpeg.exe with only the Windows system directories on PATH, so the
-        # binary cannot be getting any DLL from MSYS2. The Vulkan checks run twice: as the runner
-        # is (no Vulkan: the programs must say so, not crash) and with the loader DLL registered
-        # above next to copies of the programs (Vulkan must then work).
+        # binary cannot be getting any DLL from MSYS2. The Vulkan checks run as the runner is,
+        # without a Vulkan runtime (the programs must say so, not crash) and with the loader DLL
+        # and driver registered above (Vulkan must then work).
         run: |
           $extra = @()
           if (Test-Path "out\bin\mpv.com") { $extra += @("--mpv", "out\bin\mpv.com") }
+          if ($env:MAB_VULKAN_BLOCKER -and (Test-Path $env:MAB_VULKAN_BLOCKER)) { $extra += @("--vulkan-blocker", $env:MAB_VULKAN_BLOCKER) }
           if ($env:MAB_VULKAN_RUNTIME) { $extra += @("--vulkan-runtime", $env:MAB_VULKAN_RUNTIME) }
           python .github/scripts/ffmpeg_smoke.py out\bin\ffmpeg.exe @extra
           if ($LASTEXITCODE -ne 0) { throw "ffmpeg smoke test failed (exit $LASTEXITCODE)" }
