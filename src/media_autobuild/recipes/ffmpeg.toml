@@ -238,8 +238,10 @@ vvdec = ["--enable-libvvdec"]
 decklink = ["--enable-decklink"]
 mpeghdec = ["--enable-libmpeghdec"]
 # AudioToolbox through AudioToolboxWrapper, which loads Apple's DLLs (from iTunes) on first use:
-# ffmpeg.exe still starts without them, the *_at codecs then report an error.
-audiotoolbox = ["--enable-audiotoolbox", "--disable-outdev=audiotoolbox", "--extra-libs=-lAudioToolboxWrapper"]
+# ffmpeg.exe still starts without them, the *_at codecs then report an error. The wrapper library
+# is linked through audiotoolbox_extralibs (set in configure below), so libavcodec.pc names it
+# too and programs that link the static libavcodec, such as mpv, get it.
+audiotoolbox = ["--enable-audiotoolbox", "--disable-outdev=audiotoolbox"]
 lcms2 = ["--enable-lcms2"]
 snappy = ["--enable-libsnappy"]
 fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
@@ -307,7 +309,8 @@ vvdec = [
 decklink = [
     'sed -i "/#include <DeckLinkAPI_v14_2_1.h>/d" "{src}/libavdevice/decklink_dec.cpp" "{src}/libavdevice/decklink_enc.cpp" "{src}/libavdevice/decklink_common.cpp"',
 ]
-# configure looks for the macOS framework; on Windows the wrapper library stands in for it.
+# configure looks for the macOS framework; on Windows the wrapper library stands in for it, and
+# takes the place of the framework's link flags.
 audiotoolbox = [
-    'sed -i "s/enabled audiotoolbox \\&\\& check_apple_framework.*/enable audiotoolbox/" "{src}/configure"',
+    '''sed -i "s/enabled audiotoolbox \\&\\& check_apple_framework.*/enable audiotoolbox \\&\\& audiotoolbox_extralibs='-lAudioToolboxWrapper -lshell32'/" "{src}/configure"''',
 ]
