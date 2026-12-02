@@ -1,0 +1,36 @@
+[recipe]
+name = "libbdplus"
+version = "git"
+description = "BD+ decryption for Blu-ray discs, loaded by libbluray at run time"
+category = "plugin"
+license = "LGPL-2.1-or-later"
+homepage = "https://code.videolan.org/videolan/libbdplus"
+produces = ["bin/libbdplus.dll"]
+
+[source]
+type = "git"
+url = "https://code.videolan.org/videolan/libbdplus.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libgcrypt",
+    "{mingw_prefix}-libgpg-error",
+    "bison",
+    "flex",
+]
+
+[build]
+system = "custom"
+# libbluray does not link this library: it loads libbdplus.dll from the program's directory when a
+# disc needs it. So the library is built static, and its objects are then linked into a DLL
+# together with static libgcrypt / libgpg-error: the DLL depends on nothing but Windows.
+custom_commands = [
+    'cd "{src}" && git checkout -q -- Makefile.am && sed -ri "s;noinst_PROGRAMS.*;noinst_PROGRAMS = ;" Makefile.am && autoreconf -fi',
+    'cd "{build}" && "{src}/configure" --prefix="{prefix}" --disable-shared --enable-static',
+    'cd "{build}" && make -j{jobs}',
+    'cd "{build}" && rm -rf dllobj && mkdir dllobj && cd dllobj && ar x "$(find .. -name libbdplus.a -path "*/.libs/*" | head -1)" && cc -shared -o "../libbdplus.dll" *.o -Wl,--exclude-libs,ALL -Wl,--out-implib,../libbdplus.dll.a $(pkg-config --static --libs libgcrypt gpg-error 2>/dev/null || echo -lgcrypt -lgpg-error -lws2_32) {static_ldflags}',
+    'mkdir -p "{prefix}/bin" && cp "{build}/libbdplus.dll" "{prefix}/bin/libbdplus.dll"',
+]

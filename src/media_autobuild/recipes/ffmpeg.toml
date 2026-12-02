@@ -15,7 +15,9 @@ mirrors = ["https://github.com/FFmpeg/FFmpeg.git"]
 ref = "HEAD"
 
 [dependencies]
-required = []
+# gnutls: FFmpeg links exactly one TLS library; GnuTLS (as in the gyan.dev and
+# media-autobuild_suite builds) reads the Windows certificate store.
+required = ["gnutls"]
 optional = [
     "ffnvcodec",
     "x264",
@@ -68,6 +70,13 @@ optional = [
     "zeromq",
     "libjxl",
     "gmp",
+    "librtmp",
+    "svt-hevc",
+    "svt-vp9",
+    "decklink",
+    "mpeghdec",
+    "audiotoolbox",
+    "vvdec",
     "lcms2",
     "snappy",
     "fontconfig",
@@ -126,6 +135,10 @@ pacman = [
 system = "autotools"
 # Nothing is auto-detected: every external library is switched on explicitly by its recipe below,
 # so a stray MSYS2 package can never leak a DLL dependency into the binaries.
+# The checkout is patched for some libraries below, so every build starts from pristine sources.
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq',
+]
 configure_flags = [
     "--arch=x86_64",
     "--target-os=mingw32",
@@ -135,7 +148,7 @@ configure_flags = [
     "--enable-version3",
     "--disable-w32threads",
     "--enable-pthreads",
-    "--enable-schannel",
+    "--enable-gnutls",
     "--enable-mediafoundation",
     "--enable-d3d11va",
     "--enable-d3d12va",
@@ -218,6 +231,17 @@ libjxl = ["--enable-libjxl"]
 
 # --- static libraries provided by MSYS2 packages ---
 gmp = ["--enable-gmp"]
+librtmp = ["--enable-librtmp"]
+"svt-hevc" = ["--enable-libsvthevc"]
+"svt-vp9" = ["--enable-libsvtvp9"]
+vvdec = ["--enable-libvvdec"]
+decklink = ["--enable-decklink"]
+mpeghdec = ["--enable-libmpeghdec"]
+# AudioToolbox through AudioToolboxWrapper, which loads Apple's DLLs (from iTunes) on first use:
+# ffmpeg.exe still starts without them, the *_at codecs then report an error. The wrapper library
+# is linked through audiotoolbox_extralibs (set in configure below), so libavcodec.pc names it
+# too and programs that link the static libavcodec, such as mpv, get it.
+audiotoolbox = ["--enable-audiotoolbox", "--disable-outdev=audiotoolbox"]
 lcms2 = ["--enable-lcms2"]
 snappy = ["--enable-libsnappy"]
 fontconfig = ["--enable-libfontconfig", "--extra-libs='-lintl -liconv'"]
@@ -262,3 +286,31 @@ cairo = ["--enable-cairo", "--extra-cflags=-DCAIRO_WIN32_STATIC_BUILD", "--extra
 frei0r = ["--enable-frei0r"]
 vapoursynth = ["--enable-vapoursynth"]
 "cuda-llvm" = ["--enable-cuda-llvm"]
+
+
+# Libraries official FFmpeg has no wrapper for: their projects publish a patch that adds one (the
+# same patches media-autobuild_suite applies). A patch that stops applying fails the FFmpeg build;
+# disable the library (disabled_deps) until its patch is updated.
+[build.dep_pre_configure]
+"svt-hevc" = [
+    'curl -fsSL --retry 3 -o "{build}/svt-hevc.patch" "https://raw.githubusercontent.com/1480c1/SVT-HEVC/master/ffmpeg_plugin/master-0001-lavc-svt_hevc-add-libsvt-hevc-encoder-wrapper.patch" && patch -p1 -F2 -d "{src}" < "{build}/svt-hevc.patch"',
+]
+# The patches touch the same places in configure and allcodecs.c, and one SVT-VP9 hunk no longer
+# matches upstream line for line, so all three are applied with GNU patch's context fuzz (git apply
+# insists on exact context and fails as soon as another patch inserted a neighbouring line).
+"svt-vp9" = [
+    'curl -fsSL --retry 3 -o "{build}/svt-vp9.patch" "https://raw.githubusercontent.com/1480c1/SVT-VP9/master/ffmpeg_plugin/master-0001-Add-ability-for-ffmpeg-to-run-svt-vp9.patch" && patch -p1 -F2 -d "{src}" < "{build}/svt-vp9.patch"',
+]
+vvdec = [
+    'curl -fsSL --retry 3 -o "{build}/vvdec.patch" "https://raw.githubusercontent.com/wiki/fraunhoferhhi/vvdec/data/patch/v9-libvvdec.patch" && patch -p1 -F2 -d "{src}" < "{build}/vvdec.patch"',
+]
+# The DeckLink headers media-autobuild_suite ships are the current SDK, which already contains
+# what FFmpeg includes from the separate v14.2.1 compatibility header.
+decklink = [
+    'sed -i "/#include <DeckLinkAPI_v14_2_1.h>/d" "{src}/libavdevice/decklink_dec.cpp" "{src}/libavdevice/decklink_enc.cpp" "{src}/libavdevice/decklink_common.cpp"',
+]
+# configure looks for the macOS framework; on Windows the wrapper library stands in for it, and
+# takes the place of the framework's link flags.
+audiotoolbox = [
+    '''sed -i "s/enabled audiotoolbox \\&\\& check_apple_framework.*/enable audiotoolbox \\&\\& audiotoolbox_extralibs='-lAudioToolboxWrapper -lshell32'/" "{src}/configure"''',
+]

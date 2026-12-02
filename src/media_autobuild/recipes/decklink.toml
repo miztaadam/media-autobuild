@@ -1,0 +1,22 @@
+[recipe]
+name = "decklink"
+version = "git"
+description = "Blackmagic DeckLink SDK headers for FFmpeg's DeckLink capture/playback devices (proprietary)"
+category = "hwaccel"
+license = "proprietary"
+homepage = "https://www.blackmagicdesign.com/developer/product/capture-and-playback"
+produces = ["include/DeckLinkAPI.h", "include/DeckLinkAPI_i.c", "include/DeckLinkAPIVersion.h"]
+
+[source]
+type = "git"
+url = "https://gitlab.com/m-ab-s/decklink-headers.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "make"
+out_of_tree = false

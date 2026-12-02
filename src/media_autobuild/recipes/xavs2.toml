@@ -5,7 +5,7 @@ description = "AVS2-P2/IEEE1857.4 video encoder library (xavs2)"
 category = "video-codec"
 license = "GPL-2.0-or-later"
 homepage = "https://github.com/pkuvcl/xavs2"
-produces = ["lib/libxavs2.a", "lib/pkgconfig/xavs2.pc"]
+produces = ["lib/libxavs2.a", "lib/pkgconfig/xavs2.pc", "bin/xavs2.exe"]
 
 [source]
 type = "git"
@@ -24,7 +24,7 @@ system = "autotools"
 out_of_tree = false
 configure_flags = [
     "--host={host}",
-    "--disable-cli",
+    "--extra-ldflags=-static",
     "--enable-pic",
     "--extra-cflags=-Wno-error=incompatible-pointer-types",
 ]

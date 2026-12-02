@@ -257,7 +257,7 @@ def _ffmpeg_configure_line(engine: BuildEngine) -> str:
     cmds = engine.render_commands(
         plan.recipes["ffmpeg"], Path("src"), Path("bld"), plan.active_deps_for("ffmpeg")
     )
-    return next(c for c in cmds if "/configure" in c)
+    return next(c for c in cmds if "/configure\" --prefix=" in c)
 
 
 def test_static_ffmpeg_configure_line_is_explicit_and_static(tmp_path: Path) -> None:
@@ -270,7 +270,8 @@ def test_static_ffmpeg_configure_line_is_explicit_and_static(tmp_path: Path) -> 
         "--enable-version3",
         "--pkg-config-flags=--static",
         "--disable-shared",
-        "--enable-schannel",
+        "--enable-gnutls",
+        "--enable-librtmp",
         "--enable-d3d11va",
         "--enable-d3d12va",
         "--enable-zlib",
@@ -368,7 +369,7 @@ def test_libplacebo_alone_still_gets_ffmpeg_vulkan_support(tmp_path: Path) -> No
     assert "vulkan" in plan.order and plan.order.index("vulkan") < plan.order.index("libplacebo")
     active = plan.active_deps_for("ffmpeg")
     assert "libplacebo" in active and "vulkan" not in active
-    line = next(c for c in engine.render_commands(plan.recipes["ffmpeg"], Path("s"), Path("b"), active) if "/configure" in c)
+    line = next(c for c in engine.render_commands(plan.recipes["ffmpeg"], Path("s"), Path("b"), active) if "/configure\" --prefix=" in c)
     assert "--enable-libplacebo" in line and "--enable-vulkan" in line
 
 
@@ -692,3 +693,41 @@ def test_wizard_all_keyword_selects_every_optional_library(tmp_path: Path) -> No
     preview = "\n".join(captured)
     assert "lame" in preview and "xvid" in preview
     assert BuildConfig.load(tmp_path / "wizard.toml").all_optional is True
+
+
+def test_ffmpeg_is_patched_only_for_the_libraries_that_need_it(tmp_path: Path) -> None:
+    engine = _engine(tmp_path)
+    plan = _full_plan(engine)
+    ffmpeg = plan.recipes["ffmpeg"]
+    with_all = engine.render_commands(ffmpeg, Path("src"), Path("bld"), plan.active_deps_for("ffmpeg"))
+    configure = next(i for i, c in enumerate(with_all) if "/configure\" --prefix=" in c)
+    # Pristine sources first, then one patch per library, all before configure.
+    assert with_all[0].startswith('git -C "src" reset --hard -q')
+    patches = [c for c in with_all[:configure] if c.startswith("curl -fsSL")]
+    assert len(patches) == 3
+    # GNU patch with fuzz: the three patches insert lines next to each other.
+    assert all("patch -p1 -F2" in c for c in patches)
+    for flag in ("--enable-libsvthevc", "--enable-libvvdec", "--enable-libsvtvp9"):
+        assert flag in with_all[configure], flag
+
+    without = engine.render_commands(ffmpeg, Path("src"), Path("bld"), ["x264"])
+    assert not any(c.startswith("curl -fsSL") for c in without)
+    assert "--enable-libsvthevc" not in "\n".join(without)
+
+
+def test_package_drops_files_programs_write_during_the_check(tmp_path: Path, monkeypatch) -> None:
+    import media_autobuild.packager as packager_mod
+
+    def writes_config(binary: Path) -> bool:  # like gpac: GPAC.cfg and Storage/ next to the exe
+        (binary.parent / "GPAC.cfg").write_text("x")
+        (binary.parent / "Storage").mkdir(exist_ok=True)
+        return True
+
+    monkeypatch.setattr(packager_mod, "verify_binary", writes_config)
+    cfg = BuildConfig.load(_package_workspace(tmp_path, SYSTEM_ONLY))
+    res = packager_mod.package_build(cfg, base_dir=tmp_path, strip=False)
+    import zipfile
+
+    names = zipfile.ZipFile(res.archive_path).namelist()
+    assert "GPAC.cfg" not in names and not any(n.startswith("Storage") for n in names)
+    assert "ffmpeg.exe" in names

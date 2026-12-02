@@ -1,0 +1,48 @@
+[recipe]
+name = "libavif"
+version = "git"
+description = "AV1 Image File Format library and its avifenc/avifdec command-line programs"
+category = "tool"
+license = "BSD-2-Clause"
+homepage = "https://github.com/AOMediaCodec/libavif"
+produces = ["bin/avifenc.exe", "bin/avifdec.exe", "bin/avifgainmaputil.exe", "lib/libavif.a", "lib/pkgconfig/libavif.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/AOMediaCodec/libavif.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["aom", "dav1d", "svt-av1", "rav1e"]
+optional = []
+pacman = [
+    "{mingw_prefix}-rav1e",
+    "{mingw_prefix}-libjpeg-turbo",
+    "{mingw_prefix}-libyuv",
+    "{mingw_prefix}-libpng",
+    "{mingw_prefix}-zlib",
+]
+
+[build]
+system = "cmake"
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdq',
+    '''sed -i -E 's|(\w)\.lib\b|\1|g' "{src}/CMakeLists.txt"''',
+]
+cmake_flags = [
+    "-DAVIF_BUILD_APPS=ON",
+    "-DAVIF_ENABLE_WERROR=OFF",
+    "-DAVIF_CODEC_AOM=SYSTEM",
+    "-DAVIF_CODEC_DAV1D=SYSTEM",
+    "-DAVIF_CODEC_RAV1E=SYSTEM",
+    "-DAVIF_CODEC_SVT=SYSTEM",
+    '"-DCMAKE_PROJECT_INCLUDE={build}/static-find.cmake"',
+]
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']
+
+# MinGW CMake looks for libfoo.dll.a before libfoo.a; make find_library() pick the static archives
+# of the MSYS2 packages (rav1e, libyuv, libjpeg-turbo, libpng, zlib) so the programs need no DLLs.
+[build.files]
+"static-find.cmake" = """
+set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
+"""

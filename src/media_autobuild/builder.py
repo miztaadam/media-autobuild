@@ -190,6 +190,9 @@ class BuildEngine:
 
         for pre in spec.pre_configure:
             commands.append(fmt(pre))
+        for dep in active_deps:
+            for pre in spec.dep_pre_configure.get(dep, ()):
+                commands.append(fmt(pre))
 
         work_posix = tvars["build"] if spec.out_of_tree else tvars["src"]
 

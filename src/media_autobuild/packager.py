@@ -256,6 +256,8 @@ class PackageResult:
     verified: dict[str, bool] = field(default_factory=dict)
     non_system_dlls: dict[str, list[str]] = field(default_factory=dict)
     driver_dlls: dict[str, list[str]] = field(default_factory=dict)
+    # Run-time plug-in DLLs shipped next to the programs (e.g. libaacs.dll, loaded by libbluray).
+    plugins: list[Path] = field(default_factory=list)
     # --enable-* switches FFmpeg was configured with but that are not active in the build.
     ffmpeg_missing_features: list[str] = field(default_factory=list)
 
@@ -298,14 +300,51 @@ def target_binary_names(config: BuildConfig) -> list[str]:
     return names
 
 
-def verify_binary(binary: Path) -> bool:
-    """Run a quick `-version` / `--version` check on a built executable."""
-    flag = "-version" if binary.stem.lower() in ("ffmpeg", "ffprobe", "ffplay") else "--version"
+def target_plugin_names(config: BuildConfig) -> list[str]:
+    """Plug-in DLLs (``bin/*.dll`` in ``produces``) of the configured target recipes."""
     try:
-        proc = subprocess.run([str(binary), flag], capture_output=True, text=True, timeout=15)
-        return proc.returncode == 0
+        registry = RecipeRegistry.load_default(extra_dir=config.recipes_dir)
+    except Exception:  # a broken overlay recipe must not prevent packaging what was built
+        return []
+    names: list[str] = []
+    for target in config.targets:
+        if target in registry:
+            for item in registry.get(target).produces:
+                path = Path(item)
+                if path.parent.as_posix() == "bin" and path.suffix.lower() == ".dll":
+                    names.append(path.name)
+    return names
+
+
+# Exit codes of a Windows process that never ran properly: NTSTATUS errors such as
+# 0xC0000135 (a DLL is missing), 0xC0000005 (access violation), an uncaught C++ exception
+# (0xE06D7363) and abort() (3).
+def _process_failed(returncode: int) -> bool:
+    if returncode < 0:  # POSIX: killed by a signal
+        return True
+    code = returncode & 0xFFFFFFFF
+    return 0xC0000000 <= code <= 0xCFFFFFFF or code in (0xE06D7363, 0x80000003, 3)
+
+
+def verify_binary(binary: Path) -> bool:
+    """Check that a built executable starts.
+
+    FFmpeg's programs must answer ``-version`` with exit code 0. Other programs (encoders,
+    analysers, ...) disagree on how to print a version and often exit non-zero after printing
+    their usage, so for them it is enough that the process ran: it did not fail to load or crash.
+    """
+    is_ffmpeg = binary.stem.lower() in ("ffmpeg", "ffprobe", "ffplay")
+    flag = "-version" if is_ffmpeg else "--version"
+    try:
+        proc = subprocess.run(
+            [str(binary), flag], capture_output=True, text=True, errors="replace",
+            timeout=30, stdin=subprocess.DEVNULL,
+        )
     except (OSError, subprocess.TimeoutExpired):
         return False
+    if is_ffmpeg:
+        return proc.returncode == 0
+    return not _process_failed(proc.returncode)
 
 
 def _collect_required_dlls(
@@ -401,8 +440,22 @@ def package_build(
             msys2.run_bash(f'strip --strip-unneeded "{win_to_msys_path(dest)}"')
         staged_bins.append(dest)
 
-    # Audit PE import tables of every staged executable.
-    for exe in staged_bins:
+    # Plug-in DLLs that programs load at run time when present (they are not imported).
+    staged_plugins: list[Path] = []
+    for name in target_plugin_names(config):
+        plugin = prefix_dir / "bin" / name
+        if not plugin.is_file():
+            continue
+        dest = staging / plugin.name
+        shutil.copy2(plugin, dest)
+        if strip and msys2.is_installed():
+            msys2.run_bash(f'strip --strip-unneeded "{win_to_msys_path(dest)}"')
+        staged_plugins.append(dest)
+    result.plugins = staged_plugins
+
+    # Audit PE import tables of every staged executable and plug-in: a plug-in that needs a
+    # non-system DLL would just fail to load, so it is held to the same standard.
+    for exe in [*staged_bins, *staged_plugins]:
         imported = inspect_dll_dependencies(exe)
         non_sys = find_non_system_dlls(imported)
         if non_sys:
@@ -425,10 +478,18 @@ def package_build(
     result.dlls = staged_dlls
 
     if verify:
+        # Some programs write files next to themselves when they first run (gpac's GPAC.cfg,
+        # Storage/, ...); whatever the checks leave behind must not end up in the archive.
+        before = set(staging.iterdir())
         for exe in staged_bins:
             run_ok = verify_binary(exe)
             static_ok = True if (include_dlls or not config.static_libs) else (exe.name not in result.non_system_dlls)
             result.verified[exe.name] = run_ok and static_ok
+        for leftover in set(staging.iterdir()) - before:
+            if leftover.is_dir():
+                shutil.rmtree(leftover, ignore_errors=True)
+            else:
+                leftover.unlink(missing_ok=True)
 
     manifest_lines = [
         "media-autobuild portable package",
@@ -439,6 +500,9 @@ def package_build(
         "binaries:",
         *[f"  - {b.name}" for b in staged_bins],
     ]
+    if staged_plugins:
+        manifest_lines.append("plugins (loaded at run time when present):")
+        manifest_lines.extend(f"  - {d.name}" for d in staged_plugins)
     if staged_dlls:
         manifest_lines.append("dlls:")
         manifest_lines.extend(f"  - {d.name}" for d in staged_dlls)

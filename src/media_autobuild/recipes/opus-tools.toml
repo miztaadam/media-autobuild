@@ -1,0 +1,43 @@
+[recipe]
+name = "opus-tools"
+version = "git"
+description = "opus-tools: opusenc, opusdec and opusinfo command-line programs"
+category = "tool"
+license = "BSD-2-Clause AND GPL-2.0-or-later"
+homepage = "https://opus-codec.org/"
+produces = ["bin/opusenc.exe", "bin/opusdec.exe", "bin/opusinfo.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/xiph/opus-tools.git"
+ref = "HEAD"
+shallow = false
+
+[dependencies]
+required = ["opus", "flac"]
+optional = []
+pacman = [
+    "{mingw_prefix}-libogg",
+    "{mingw_prefix}-opusfile",
+    "{mingw_prefix}-libopusenc",
+    "{mingw_prefix}-openssl",
+]
+
+[build]
+system = "autotools"
+pre_configure = [
+    'cd "{src}" && autoreconf -fi -I m4',
+]
+configure_flags = [
+    "'PKG_CONFIG=pkg-config --static'",
+    "'CFLAGS=-O2 -pipe -I{prefix}/include -DFLAC__NO_DLL'",
+]
+make_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+install_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+static_flags = [
+    "'LDFLAGS=-L{prefix}/lib {static_ldflags}'",
+]

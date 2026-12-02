@@ -5,7 +5,7 @@ description = "Alliance for Open Media reference AV1 encoder and decoder"
 category = "video-codec"
 license = "BSD-2-Clause"
 homepage = "https://aomedia.googlesource.com/aom"
-produces = ["lib/libaom.a", "lib/pkgconfig/aom.pc"]
+produces = ["lib/libaom.a", "lib/pkgconfig/aom.pc", "bin/aomenc.exe", "bin/aomdec.exe"]
 
 [source]
 type = "git"
@@ -26,4 +26,7 @@ cmake_flags = [
     "-DENABLE_TESTDATA=OFF",
     "-DENABLE_TOOLS=OFF",
     "-DCONFIG_AV1_HIGHBITDEPTH=1",
+]
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
 ]

@@ -1,0 +1,25 @@
+[recipe]
+name = "obuparse"
+version = "git"
+description = "Simple AV1 OBU parsing library (needed by the Vimeo fork of L-SMASH)"
+category = "video-codec"
+license = "ISC"
+homepage = "https://github.com/dwbuiten/obuparse"
+produces = ["lib/libobuparse.a", "include/obuparse.h"]
+
+[source]
+type = "git"
+url = "https://github.com/dwbuiten/obuparse.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "custom"
+custom_commands = [
+    'cd "{src}" && rm -f obuparse.o libobuparse.a && make CC=gcc AR=ar libobuparse.a',
+    'mkdir -p "{prefix}/lib" "{prefix}/include" && cp "{src}/libobuparse.a" "{prefix}/lib/" && cp "{src}/obuparse.h" "{prefix}/include/"',
+]

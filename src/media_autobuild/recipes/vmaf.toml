@@ -5,7 +5,7 @@ description = "Perceptual video quality assessment algorithm library by Netflix 
 category = "filter"
 license = "BSD-2-Clause-Patent"
 homepage = "https://github.com/Netflix/vmaf"
-produces = ["lib/libvmaf.a", "lib/pkgconfig/libvmaf.pc"]
+produces = ["lib/libvmaf.a", "lib/pkgconfig/libvmaf.pc", "bin/vmaf.exe"]
 
 [source]
 type = "git"
@@ -26,6 +26,10 @@ meson_flags = [
     "-Denable_docs=false",
     "-Dbuilt_in_models=true",
     "-Denable_float=true",
+]
+static_flags = [
+    '"-Dc_link_args={meson_static_link_args}"',
+    '"-Dcpp_link_args={meson_static_link_args}"',
 ]
 
 [build.pc_fixups]

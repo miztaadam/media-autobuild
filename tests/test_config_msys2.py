@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from media_autobuild.config import PROFILES, BuildConfig
+from media_autobuild.config import CODEC_PROGRAM_TARGETS, PLUGIN_TARGETS, PROFILES, TOOL_TARGETS, BuildConfig
 from media_autobuild.models import LicenseTier, Toolchain
 from media_autobuild.msys2 import Msys2Env, msys_to_win_path, win_to_msys_path
 
@@ -23,7 +23,7 @@ def test_config_roundtrip_toml(tmp_path: Path) -> None:
     assert loaded.toolchain == Toolchain.CLANG64
     assert loaded.license == LicenseTier.NONFREE
     assert loaded.jobs == 12
-    assert loaded.targets == ["ffmpeg", "mpv"]
+    assert loaded.targets == ["ffmpeg", "mpv", *TOOL_TARGETS, *CODEC_PROGRAM_TARGETS, *PLUGIN_TARGETS]
     assert loaded.all_optional is True
     assert loaded.disabled_deps == ["aom"]
     assert loaded.recipes_dir == Path("custom_recipes")
@@ -38,7 +38,7 @@ def test_all_profiles_load_cleanly() -> None:
 def test_full_profiles_enable_every_optional_library(tmp_path: Path) -> None:
     full = BuildConfig.from_profile("full")
     assert full.all_optional and full.license == LicenseTier.NONFREE
-    assert full.targets == ["ffmpeg", "mpv"]
+    assert full.targets == ["ffmpeg", "mpv", *TOOL_TARGETS, *CODEC_PROGRAM_TARGETS, *PLUGIN_TARGETS]
 
     ff = BuildConfig.from_profile("ffmpeg-full")
     assert ff.all_optional and ff.license == LicenseTier.GPL

@@ -1,0 +1,34 @@
+[recipe]
+name = "vvdec"
+version = "git"
+description = "Fraunhofer Versatile Video Decoder, H.266/VVC (VVdeC)"
+category = "video-codec"
+license = "BSD-3-Clause-Clear"
+homepage = "https://github.com/fraunhoferhhi/vvdec"
+produces = ["lib/libvvdec.a", "lib/pkgconfig/libvvdec.pc", "bin/vvdecapp.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/fraunhoferhhi/vvdec.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DVVDEC_LIBRARY_ONLY=OFF",
+    "-DVVDEC_INSTALL_VVDECAPP=ON",
+    "-DVVDEC_ENABLE_LINK_TIME_OPT=OFF",
+    "-DVVDEC_ENABLE_WERROR=OFF",
+]
+
+# The vvdecapp program links statically too (the library side is unaffected: only the final link
+# of executables gets the flags).
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"']
+
+[build.pc_fixups]
+"libvvdec.pc" = ["-lstdc++"]

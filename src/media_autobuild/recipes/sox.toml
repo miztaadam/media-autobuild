@@ -1,0 +1,64 @@
+[recipe]
+name = "sox"
+version = "git"
+description = "SoX: the Swiss Army knife of sound processing (sox.exe)"
+category = "tool"
+license = "GPL-2.0-or-later"
+homepage = "https://sourceforge.net/projects/sox/"
+produces = ["bin/sox.exe"]
+
+[source]
+type = "git"
+url = "https://git.code.sf.net/p/sox/code"
+ref = "HEAD"
+
+[dependencies]
+required = ["flac", "opus", "vorbis", "lame", "twolame"]
+optional = []
+pacman = [
+    "autoconf-archive",
+    "{mingw_prefix}-libmad",
+    "{mingw_prefix}-libid3tag",
+    "{mingw_prefix}-libsndfile",
+    "{mingw_prefix}-wavpack",
+    "{mingw_prefix}-libpng",
+    "{mingw_prefix}-zlib",
+    "{mingw_prefix}-libogg",
+    "{mingw_prefix}-opusfile",
+    "{mingw_prefix}-opencore-amr",
+    "{mingw_prefix}-vo-amrwbenc",
+    "{mingw_prefix}-mpg123",
+]
+
+[build]
+system = "autotools"
+pre_configure = [
+    'git -C "{src}" reset --hard -q && git -C "{src}" clean -fdxq',
+    'curl -fsSL --retry 3 -o "{build}/0001-sox_version.patch" https://raw.githubusercontent.com/m-ab-s/mabs-patches/master/sox/0001-sox_version-fold-function-into-sox_version_info.patch',
+    'curl -fsSL --retry 3 -o "{build}/0001-ucrt-no-rewind-pipe.patch" https://raw.githubusercontent.com/msys2/MINGW-packages/master/mingw-w64-sox/0001-ucrt-no-rewind-pipe.patch',
+    'git -C "{src}" apply "{build}/0001-sox_version.patch"',
+    'git -C "{src}" apply "{build}/0001-ucrt-no-rewind-pipe.patch"',
+    'cd "{src}" && autoreconf -fi',
+]
+configure_flags = [
+    "--disable-shared",
+    "--enable-static",
+    "--disable-symlinks",
+    "--without-libltdl",
+    "--without-magic",
+    "--without-ladspa",
+    "--without-libgsm",
+    "ac_cv_lib_winmm_waveOutOpen=yes",
+    "'PKG_CONFIG=pkg-config --static'",
+    "'CFLAGS=-O2 -pipe -I{prefix}/include -DFLAC__NO_DLL -DLIBTWOLAME_STATIC'",
+    '"LIBS=$(pkg-config --static --libs-only-l sndfile id3tag) -lshlwapi -lz"',
+]
+make_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+install_flags = [
+    "'LDFLAGS=-L{prefix}/lib -all-static'",
+]
+static_flags = [
+    "'LDFLAGS=-L{prefix}/lib {static_ldflags}'",
+]

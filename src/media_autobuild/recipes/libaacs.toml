@@ -1,0 +1,36 @@
+[recipe]
+name = "libaacs"
+version = "git"
+description = "AACS decryption for Blu-ray discs, loaded by libbluray at run time (needs the user's KEYDB.cfg)"
+category = "plugin"
+license = "LGPL-2.1-or-later"
+homepage = "https://code.videolan.org/videolan/libaacs"
+produces = ["bin/libaacs.dll"]
+
+[source]
+type = "git"
+url = "https://code.videolan.org/videolan/libaacs.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-libgcrypt",
+    "{mingw_prefix}-libgpg-error",
+    "bison",
+    "flex",
+]
+
+[build]
+system = "custom"
+# libbluray does not link this library: it loads libaacs.dll from the program's directory when a
+# disc needs it. So the library is built static, and its objects are then linked into a DLL
+# together with static libgcrypt / libgpg-error: the DLL depends on nothing but Windows.
+custom_commands = [
+    'cd "{src}" && git checkout -q -- Makefile.am && sed -ri "s;bin_PROGRAMS.*;bin_PROGRAMS = ;" Makefile.am && autoreconf -fi',
+    'cd "{build}" && "{src}/configure" --prefix="{prefix}" --disable-shared --enable-static',
+    'cd "{build}" && make -j{jobs}',
+    'cd "{build}" && rm -rf dllobj && mkdir dllobj && cd dllobj && ar x "$(find .. -name libaacs.a -path "*/.libs/*" | head -1)" && cc -shared -o "../libaacs.dll" *.o -Wl,--exclude-libs,ALL -Wl,--out-implib,../libaacs.dll.a $(pkg-config --static --libs libgcrypt gpg-error 2>/dev/null || echo -lgcrypt -lgpg-error -lws2_32) {static_ldflags}',
+    'mkdir -p "{prefix}/bin" && cp "{build}/libaacs.dll" "{prefix}/bin/libaacs.dll"',
+]

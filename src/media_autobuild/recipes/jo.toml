@@ -1,0 +1,24 @@
+[recipe]
+name = "jo"
+version = "git"
+description = "jo: command-line JSON generator"
+category = "tool"
+license = "GPL-2.0-or-later"
+homepage = "https://github.com/jpmens/jo"
+produces = ["bin/jo.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/jpmens/jo.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "meson"
+static_flags = [
+    '"-Dc_link_args={meson_static_link_args}"',
+]

@@ -1,0 +1,43 @@
+[recipe]
+name = "mpeghdec"
+version = "git"
+description = "Fraunhofer MPEG-H 3D Audio decoder library and command-line decoder (nonfree)"
+category = "audio-codec"
+license = "nonfree"
+homepage = "https://github.com/Fraunhofer-IIS/mpeghdec"
+produces = ["lib/libmpeghdec.a", "lib/pkgconfig/mpeghdec.pc", "bin/mpeghDecoder.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/Fraunhofer-IIS/mpeghdec.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+# CMake downloads mpeghdec's "ilo" helper at configure time. Its release tag does not build with
+# MinGW; media-autobuild_suite uses a fork commit with the fix (its whole patch is this swap).
+pre_configure = [
+    'git -C "{src}" checkout -q -- CMakeLists.txt && sed -i -e "s|https://github.com/Fraunhofer-IIS/ilo.git|https://github.com/1480c1/ilo.git|" -e "/ilo.git/{{n;s|GIT_TAG .*|GIT_TAG        145435811234b4cc414a4cc2ff064d47d5f12d94|}}" "{src}/CMakeLists.txt"',
+]
+# mpeghdec bundles parts of the FDK; the symbol prefix keeps them apart from libfdk-aac's.
+cmake_flags = [
+    "-Dmpeghdec_SYMBOL_PREFIX=ON",
+    "-Dmpeghdec_BUILD_BINARIES=ON",
+    "-Dmpeghdec_BUILD_UIMANAGER=OFF",
+    "-DCMAKE_INSTALL_DATAROOTDIR=lib",
+]
+static_flags = ['"-DCMAKE_EXE_LINKER_FLAGS={static_ldflags}"']
+post_install = [
+    'mkdir -p "{prefix}/bin" && cp "{build}"/bin/mpeghDecoder.exe "{prefix}/bin/" 2>/dev/null || cp "$(find "{build}" -name mpeghDecoder.exe | head -1)" "{prefix}/bin/"',
+    # Static builds must not see the headers' dllimport declarations. The .pc file may have CRLF
+    # line endings, so the define goes in before the carriage return.
+    'if [ "{lib_type}" = "static" ]; then sed -i -E "/MPEGHDEC_STATIC/!s/^(Cflags:[^\r]*)/\1 -DMPEGHDEC_STATIC/" "{prefix}/lib/pkgconfig/mpeghdec.pc"; fi',
+]
+
+[build.pc_fixups]
+"mpeghdec.pc" = ["-lstdc++"]

@@ -1,0 +1,30 @@
+[recipe]
+name = "hdr10plus_tool"
+version = "git"
+description = "hdr10plus_tool: HDR10+ dynamic metadata tool"
+category = "tool"
+license = "MIT"
+homepage = "https://github.com/quietvoid/hdr10plus_tool"
+produces = ["bin/hdr10plus_tool.exe"]
+
+[source]
+type = "git"
+url = "https://github.com/quietvoid/hdr10plus_tool.git"
+ref = "HEAD"
+
+[dependencies]
+required = []
+optional = []
+pacman = ["{mingw_prefix}-rust"]
+
+[build]
+system = "custom"
+custom_commands = [
+    'cd "{src}" && cargo build --release --locked --target-dir "{build}"',
+    'mkdir -p "{prefix}/bin" && cp "{build}/release/hdr10plus_tool.exe" "{prefix}/bin/hdr10plus_tool.exe"',
+]
+
+# Release builds without debug info and with symbols stripped (Cargo's own settings).
+[build.env]
+CARGO_PROFILE_RELEASE_DEBUG = "false"
+CARGO_PROFILE_RELEASE_STRIP = "symbols"

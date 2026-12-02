@@ -5,7 +5,7 @@ description = "AVS2-P2/IEEE1857.4 video decoder library (davs2)"
 category = "video-codec"
 license = "GPL-2.0-or-later"
 homepage = "https://github.com/pkuvcl/davs2"
-produces = ["lib/libdavs2.a", "lib/pkgconfig/davs2.pc"]
+produces = ["lib/libdavs2.a", "lib/pkgconfig/davs2.pc", "bin/davs2.exe"]
 
 [source]
 type = "git"
@@ -24,6 +24,6 @@ system = "autotools"
 out_of_tree = false
 configure_flags = [
     "--host={host}",
-    "--disable-cli",
+    "--extra-ldflags=-static",
     "--enable-pic",
 ]

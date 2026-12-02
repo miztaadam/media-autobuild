@@ -1,0 +1,25 @@
+[recipe]
+name = "zenlib"
+version = "git"
+description = "ZenLib: MediaArea C++ utility library (used by MediaInfoLib)"
+category = "misc"
+license = "Zlib"
+homepage = "https://github.com/MediaArea/ZenLib"
+produces = ["lib/libzen.a", "lib/pkgconfig/libzen.pc"]
+
+[source]
+type = "git"
+url = "https://github.com/MediaArea/ZenLib.git"
+ref = "HEAD"
+subdir = "Project/CMake"
+
+[dependencies]
+required = []
+optional = []
+pacman = []
+
+[build]
+system = "cmake"
+cmake_flags = [
+    "-DBUILD_ZENLIB_TESTS=OFF",
+]

@@ -1,0 +1,22 @@
+[recipe]
+name = "librtmp"
+version = "pacman"
+description = "librtmp (rtmpdump) RTMP protocol library"
+category = "network"
+license = "LGPL-2.1-or-later"
+homepage = "https://rtmpdump.mplayerhq.hu/"
+
+[source]
+type = "pacman"
+
+[dependencies]
+required = []
+optional = []
+pacman = [
+    "{mingw_prefix}-rtmpdump",
+    "{mingw_prefix}-gnutls",
+    "{mingw_prefix}-nettle",
+]
+
+[build]
+system = "pacman"

@@ -11,6 +11,9 @@ produces = [
     "lib/libjxl_cms.a",
     "lib/pkgconfig/libjxl.pc",
     "lib/pkgconfig/libjxl_threads.pc",
+    "bin/cjxl.exe",
+    "bin/djxl.exe",
+    "bin/jxlinfo.exe",
 ]
 
 [source]
@@ -21,7 +24,7 @@ ref = "HEAD"
 [dependencies]
 required = ["highway"]
 optional = []
-pacman = ["{mingw_prefix}-brotli", "{mingw_prefix}-lcms2"]
+pacman = ["{mingw_prefix}-brotli", "{mingw_prefix}-lcms2", "{mingw_prefix}-libpng", "{mingw_prefix}-zlib"]
 
 [build]
 system = "cmake"
@@ -32,7 +35,7 @@ cmake_flags = [
     "-DJPEGXL_FORCE_SYSTEM_BROTLI=ON",
     "-DJPEGXL_FORCE_SYSTEM_LCMS2=ON",
     "-DJPEGXL_ENABLE_SKCMS=OFF",
-    "-DJPEGXL_ENABLE_TOOLS=OFF",
+    "-DJPEGXL_ENABLE_TOOLS=ON",
     "-DJPEGXL_ENABLE_DEVTOOLS=OFF",
     "-DJPEGXL_ENABLE_EXAMPLES=OFF",
     "-DJPEGXL_ENABLE_BENCHMARK=OFF",
@@ -45,6 +48,19 @@ cmake_flags = [
     "-DJPEGXL_ENABLE_OPENEXR=OFF",
     "-DJPEGXL_ENABLE_FUZZERS=OFF",
     "-DJPEGXL_ENABLE_TCMALLOC=OFF",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON",
+    "-DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON",
+]
+# Static builds: CMake's find modules would pick MSYS2's import libraries (.dll.a) for the tools,
+# so the static archives are named explicitly.
+static_flags = [
+    '"-DCMAKE_EXE_LINKER_FLAGS_RELEASE={static_ldflags}"',
+    "-DPNG_LIBRARY_RELEASE=/{toolchain}/lib/libpng16.a",
+    "-DZLIB_USE_STATIC_LIBS=ON",
+    "-DBROTLICOMMON_LIBRARY=/{toolchain}/lib/libbrotlicommon.a",
+    "-DBROTLIDEC_LIBRARY=/{toolchain}/lib/libbrotlidec.a",
+    "-DBROTLIENC_LIBRARY=/{toolchain}/lib/libbrotlienc.a",
+    "-DLCMS2_LIBRARY=/{toolchain}/lib/liblcms2.a",
 ]
 
 [build.pc_fixups]

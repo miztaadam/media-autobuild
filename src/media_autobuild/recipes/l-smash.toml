@@ -1,0 +1,33 @@
+[recipe]
+name = "l-smash"
+version = "git"
+description = "L-SMASH ISO Base Media / MP4 library (Vimeo fork) and its muxer, remuxer, boxdumper and timelineeditor programs"
+category = "tool"
+license = "ISC"
+homepage = "https://github.com/vimeo/l-smash"
+produces = [
+    "bin/muxer.exe",
+    "bin/remuxer.exe",
+    "bin/boxdumper.exe",
+    "bin/timelineeditor.exe",
+    "lib/liblsmash.a",
+    "lib/pkgconfig/liblsmash.pc",
+]
+
+[source]
+type = "git"
+url = "https://github.com/vimeo/l-smash.git"
+ref = "HEAD"
+
+[dependencies]
+required = ["obuparse"]
+optional = []
+pacman = []
+
+[build]
+system = "custom"
+custom_commands = [
+    'cd "{build}" && rm -f config.mak config.mak2 config.h .depend && "{src}/configure" --prefix="{prefix}" "--extra-cflags=-I{prefix}/include" "--extra-ldflags=-L{prefix}/lib {static_ldflags}"',
+    'cd "{build}" && make -j{jobs}',
+    'cd "{build}" && make install',
+]

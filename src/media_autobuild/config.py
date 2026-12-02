@@ -11,6 +11,64 @@ from media_autobuild.models import LicenseTier, Toolchain
 
 DEFAULT_CONFIG_FILENAME = "media-autobuild.toml"
 
+
+# Standalone command-line programs (recipes with category "tool") that the "full" profile builds
+# next to FFmpeg and mpv, like media-autobuild_suite's standalone option.
+TOOL_TARGETS: tuple[str, ...] = (
+    "ripgrep",
+    "dssim",
+    "gifski",
+    "dovi_tool",
+    "hdr10plus_tool",
+    "jo",
+    "jq",
+    "faac",
+    "exhale",
+    "fdkaac",
+    "opus-tools",
+    "vorbis-tools",
+    "sox",
+    "mediainfo",
+    "svt-vp9",
+    "xvc",
+    "uvg266",
+    "jpegli",
+    "libavif",
+    "gpac",
+    "l-smash",
+)
+
+# Codec libraries whose own command-line programs (x264.exe, dav1d.exe, ...) the "full" profile
+# also packages, like media-autobuild_suite's standalone option.
+CODEC_PROGRAM_TARGETS: tuple[str, ...] = (
+    "x264",
+    "x265",
+    "aom",
+    "dav1d",
+    "svt-av1",
+    "svt-hevc",
+    "vvenc",
+    "vvdec",
+    "xavs2",
+    "davs2",
+    "xeve",
+    "xevd",
+    "oapv",
+    "svtjpegxs",
+    "libjxl",
+    "webp",
+    "flac",
+    "vmaf",
+    "mpeghdec",
+)
+
+# Run-time plug-in DLLs (recipes with category "plugin"): shipped next to the programs, which load
+# them when they need them.
+PLUGIN_TARGETS: tuple[str, ...] = (
+    "libaacs",
+    "libbdplus",
+)
+
 PROFILES: dict[str, dict[str, object]] = {
     "minimal": {
         "description": "Lean FFmpeg with core H.264/HEVC/AV1/Opus codecs",
@@ -43,9 +101,9 @@ PROFILES: dict[str, dict[str, object]] = {
         ],
     },
     "full": {
-        "description": "Everything: FFmpeg + mpv with every bundled library, including nonfree fdk-aac",
+        "description": "Everything: FFmpeg + mpv with every bundled library (incl. nonfree), plus the standalone tools",
         "license": LicenseTier.NONFREE,
-        "targets": ["ffmpeg", "mpv"],
+        "targets": ["ffmpeg", "mpv", *TOOL_TARGETS, *CODEC_PROGRAM_TARGETS, *PLUGIN_TARGETS],
         "all_optional": True,
     },
     "streaming": {
